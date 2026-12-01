@@ -1092,6 +1092,7 @@ export default function ProjectsIndex({
                                 }
                             >
                                 <option value="">進捗：すべて</option>
+                                <option value="active">未完了のタスクあり</option>
                                 <option value="not_started">未着手（0%）</option>
                                 <option value="in_progress">進行中</option>
                                 <option value="completing">完了間近（90%+）</option>

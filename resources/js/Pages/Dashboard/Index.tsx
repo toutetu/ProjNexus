@@ -1,8 +1,8 @@
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { AlertTriangle, Clock3, FolderOpen, TrendingUp } from 'lucide-react';
 
 import BudgetAlertTable from '@/Components/Dashboard/BudgetAlertTable';
-import BudgetTrendChart from '@/Components/Dashboard/BudgetTrendChart';
+import BudgetTrendChart, { type TrendOption } from '@/Components/Dashboard/BudgetTrendChart';
 import DeptBudgetChart from '@/Components/Dashboard/DeptBudgetChart';
 import KpiCard from '@/Components/Dashboard/KpiCard';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -17,13 +17,26 @@ interface DashboardProps {
     };
     /** 見出しの下に表示する集計の範囲（全部門の状況／○○部の状況／担当案件の状況） */
     scopeLabel: string;
-    /** 予算額のある承認済み案件が1件以上あるか（ないときはグラフの代わりにメッセージを表示する） */
-    hasApprovedProjects: boolean;
+    /** 部門別グラフの集計期間（承認日） */
+    departmentPeriod: { preset: string; from: string | null; to: string; label: string };
+    /** all：全部門の集計値（本部管理者と部門管理者）、own：担当案件の集計（申請者） */
+    departmentScope: 'all' | 'own';
+    /** 集計期間内に、部門別グラフの対象の案件がないか */
+    departmentEmpty: boolean;
     departmentBudget: Array<{
+        id: number;
         name: string;
         budget: number;
         actual: number;
+        isOwn: boolean;
+        drillable: boolean;
     }>;
+    /** 月次グラフの部署の選択肢（申請者は空） */
+    trendOptions: TrendOption[];
+    /** 月次グラフで選んでいる部署（all または部門の ID。申請者は null） */
+    trendSelection: string | null;
+    /** 月次グラフの対象の案件がないか */
+    trendEmpty: boolean;
     budgetTrend: Array<{
         month: string;
         budget: number;
@@ -43,12 +56,35 @@ interface DashboardProps {
 export default function DashboardIndex({
     kpi,
     scopeLabel,
-    hasApprovedProjects,
+    departmentPeriod,
+    departmentScope,
+    departmentEmpty,
     departmentBudget,
+    trendOptions,
+    trendSelection,
+    trendEmpty,
     budgetTrend,
     budgetAlerts,
     updatedAt,
 }: DashboardProps) {
+    const departmentsHref = route('dashboard.departments', { period: departmentPeriod.preset });
+    const trendHref = route('dashboard.trend', trendSelection ? { department: trendSelection } : {});
+    const activeProjectsHref = route('projects.index', { tab: 'dev', progress: 'active' });
+
+    // 部署を選ぶと、月次グラフだけを取得し直す（選んだ部署は URL に残す）
+    const changeTrendDepartment = (value: string) => {
+        router.get(
+            route('dashboard'),
+            { trend_department: value },
+            {
+                only: ['budgetTrend', 'trendSelection', 'trendEmpty'],
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+            },
+        );
+    };
+
     return (
         <AuthenticatedLayout activeKey="dashboard">
             <Head title="ダッシュボード" />
@@ -62,11 +98,28 @@ export default function DashboardIndex({
             </div>
 
             <section className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
-                <DeptBudgetChart data={departmentBudget} empty={!hasApprovedProjects} />
-                <BudgetTrendChart data={budgetTrend} empty={!hasApprovedProjects} />
+                <DeptBudgetChart
+                    data={departmentBudget}
+                    empty={departmentEmpty}
+                    periodLabel={departmentPeriod.label}
+                    scope={departmentScope}
+                    href={departmentsHref}
+                    departmentHref={(departmentId) =>
+                        route('dashboard.departments', { period: departmentPeriod.preset, department: departmentId })
+                    }
+                />
+                <BudgetTrendChart
+                    data={budgetTrend}
+                    empty={trendEmpty}
+                    options={trendOptions}
+                    selection={trendSelection}
+                    onSelectionChange={changeTrendDepartment}
+                    href={trendHref}
+                />
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <KpiCard
                         compact
+                        href={activeProjectsHref}
                         icon={FolderOpen}
                         label="進行中案件"
                         value={String(kpi.activeProjects)}
@@ -77,6 +130,7 @@ export default function DashboardIndex({
                     />
                     <KpiCard
                         compact
+                        href={route('projects.index', { tab: 'approval', filter: 'pending' })}
                         icon={Clock3}
                         label="承認待ち"
                         value={String(kpi.pendingApprovals)}
@@ -87,6 +141,7 @@ export default function DashboardIndex({
                     />
                     <KpiCard
                         compact
+                        href={activeProjectsHref}
                         icon={TrendingUp}
                         label="平均進捗率"
                         value={kpi.averageProgressRate.toFixed(1)}
@@ -98,6 +153,7 @@ export default function DashboardIndex({
                     />
                     <KpiCard
                         compact
+                        href={route('projects.index', { tab: 'budget' })}
                         icon={AlertTriangle}
                         label="予算消費率"
                         value={kpi.budgetConsumptionRate.toFixed(1)}

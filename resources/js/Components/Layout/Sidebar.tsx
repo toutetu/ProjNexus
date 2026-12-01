@@ -78,6 +78,8 @@ interface SidebarLinkProps {
 
 interface SidebarChildLabelProps {
     label: string;
+    /** 指定すると、その画面へのリンクにする */
+    href?: string;
     active?: boolean;
     /** 親ラッパーが activeClass を持つときの内側行 */
     insideMergedActive?: boolean;
@@ -86,6 +88,7 @@ interface SidebarChildLabelProps {
 
 function SidebarChildLabel({
     label,
+    href,
     active = false,
     insideMergedActive = false,
     className,
@@ -101,24 +104,33 @@ function SidebarChildLabel({
               }
             : undefined;
 
+    const childClassName = cn(
+        'block py-1 pl-11 pr-3 text-xs transition-colors',
+        className,
+        mergedInner
+            ? 'mx-0 w-full rounded-none bg-transparent font-medium text-inherit'
+            : 'mx-2 rounded-lg',
+        mergedInner
+            ? undefined
+            : active && variant !== null
+              ? sectionNavTheme[variant].activeClass
+              : active
+                ? 'bg-gray-100 font-medium text-brand-dark'
+                : href
+                  ? 'text-brand-muted hover:bg-gray-100 hover:text-brand-dark'
+                  : 'text-[#9CA3AF] hover:bg-gray-100',
+    );
+
+    if (href) {
+        return (
+            <Link href={href} className={childClassName} style={activeStyle} aria-current={active ? 'page' : undefined}>
+                {label}
+            </Link>
+        );
+    }
+
     return (
-        <div
-            className={cn(
-                'py-1 pl-11 pr-3 text-xs transition-colors',
-                className,
-                mergedInner
-                    ? 'mx-0 w-full rounded-none bg-transparent font-medium text-inherit'
-                    : 'mx-2 rounded-lg',
-                mergedInner
-                    ? undefined
-                    : active && variant !== null
-                      ? sectionNavTheme[variant].activeClass
-                      : active
-                        ? 'bg-gray-100 font-medium text-brand-dark'
-                        : 'text-[#9CA3AF] hover:bg-gray-100',
-            )}
-            style={activeStyle}
-        >
+        <div className={childClassName} style={activeStyle}>
             {label}
         </div>
     );
@@ -269,6 +281,8 @@ const ROLE_DESCRIPTION: Record<RoleName, string> = {
 
 type ActiveKey =
     | 'dashboard'
+    | 'dashboard-departments'
+    | 'dashboard-trend'
     | 'new'
     | 'pending'
     | 'projects-approval'
@@ -539,6 +553,16 @@ export default function Sidebar({ activeKey = null, onToggleSidebar }: SidebarPr
                         icon={LayoutDashboard}
                         label="ダッシュボード"
                         active={activeKey === 'dashboard'}
+                    />
+                    <SidebarChildLabel
+                        label="↳ 部門別分析"
+                        href={route('dashboard.departments')}
+                        active={activeKey === 'dashboard-departments'}
+                    />
+                    <SidebarChildLabel
+                        label="↳ 月次分析"
+                        href={route('dashboard.trend')}
+                        active={activeKey === 'dashboard-trend'}
                     />
                     {budgetListDetailInputMerged ? (
                         <div

@@ -126,7 +126,7 @@ class ProjectController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
             'department' => ['nullable', 'integer', 'exists:departments,id'],
             'assignee' => ['nullable', 'integer', 'exists:users,id'],
-            'progress' => ['nullable', 'in:not_started,in_progress,completing,completed'],
+            'progress' => ['nullable', 'in:active,not_started,in_progress,completing,completed'],
             'consumption' => ['nullable', Rule::in(Project::CONSUMPTION_BANDS)],
             'state' => ['nullable', 'in:active,completed'],
         ]);
@@ -232,6 +232,11 @@ class ProjectController extends Controller
 
         if ($tab === 'dev' && $progress !== null) {
             match ($progress) {
+                // 未完了のタスクあり：未完了のタスクが1件以上ある案件（ダッシュボードの進行中案件と同じ条件）。
+                // 件数の数え方が SQLite と MySQL で変わらないように、HAVING 句ではなく WHERE 句で絞り込む
+                'active' => $query->whereHas('tasks', static function ($taskQuery): void {
+                    $taskQuery->where('status', '!=', TaskStatus::Closed->value);
+                }),
                 'not_started' => $query->havingRaw('tasks_count = 0 OR closed_tasks_count = 0 AND in_progress_tasks_count = 0'),
                 'in_progress' => $query->havingRaw('tasks_count > 0 AND closed_tasks_count < tasks_count AND (closed_tasks_count > 0 OR in_progress_tasks_count > 0)'),
                 'completing' => $query->havingRaw('tasks_count > 0 AND (closed_tasks_count / tasks_count) >= 0.9 AND closed_tasks_count < tasks_count'),

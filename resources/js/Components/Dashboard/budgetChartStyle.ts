@@ -9,3 +9,35 @@ export const BUDGET_COLORS = {
 
 export const formatManYen = (yen: number): string =>
     Math.round(yen / 10000).toLocaleString('ja-JP');
+
+/** 表の金額（円）。例：59,000,000 */
+export const formatYen = (yen: number): string => Math.round(yen).toLocaleString('ja-JP');
+
+/** 差額（円）。超過は「+」、不足は「−」を付ける */
+export const formatSignedYen = (yen: number): string => {
+    const rounded = Math.round(yen);
+    const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '';
+    return `${sign}${Math.abs(rounded).toLocaleString('ja-JP')}`;
+};
+
+export const formatRate = (rate: number): string => `${rate.toFixed(1)}%`;
+
+/** 「2026/04」を「4月」と表示する（ダッシュボードの月次グラフ） */
+export const formatMonthShort = (month: string | undefined): string =>
+    month ? `${Number(month.split('/')[1])}月` : '';
+
+/**
+ * 横軸の月の表示。すべて同じ年なら「6月」、年をまたぐ場合は「25/12」とする。
+ */
+export const monthTickFormatter = (months: string[]) => {
+    const sameYear = new Set(months.map((month) => month.slice(0, 4))).size <= 1;
+    return (month: string | undefined): string => {
+        if (!month) return '';
+        if (sameYear) return formatMonthShort(month);
+        const [year, mon] = month.split('/');
+        return `${year.slice(2)}/${mon}`;
+    };
+};
+
+/** 「2026/04」を URL の形「2026-04」にする */
+export const toMonthParam = (month: string): string => month.replace('/', '-');

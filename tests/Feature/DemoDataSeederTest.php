@@ -53,6 +53,21 @@ class DemoDataSeederTest extends TestCase
     /**
      * @return array<string, int>
      */
+    /**
+     * 部門別グラフの値（部門名、予算、実績）だけを取り出す。
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array{name: string, budget: float, actual: float}>
+     */
+    private function budgetValues(array $rows): array
+    {
+        return array_map(static fn (array $row): array => [
+            'name' => $row['name'],
+            'budget' => $row['budget'],
+            'actual' => $row['actual'],
+        ], $rows);
+    }
+
     private function counts(): array
     {
         return [
@@ -92,7 +107,8 @@ class DemoDataSeederTest extends TestCase
             ['name' => '開発1部', 'budget' => 59_000_000.0, 'actual' => 33_428_000.0],
             ['name' => '開発2部', 'budget' => 27_100_000.0, 'actual' => 19_265_000.0],
             ['name' => '開発3部', 'budget' => 21_200_000.0, 'actual' => 14_232_000.0],
-        ], $hq['departmentBudget']);
+        ], $this->budgetValues($hq['departmentBudget']));
+        $this->assertSame('2025/12〜2026/12', $hq['departmentPeriod']['label']);
         $this->assertSame([
             ['month' => '2026/06', 'budget' => 48_700_000.0, 'actual' => 28_037_000.0],
             ['month' => '2026/07', 'budget' => 51_100_000.0, 'actual' => 34_083_000.0],
