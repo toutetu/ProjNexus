@@ -301,7 +301,7 @@ async function main() {
     await shot(page, '37_budget_alert_red.png', { fullPage: true });
 
     // --- 38 dashboard ---
-    await login(context, page, 'applicant@example.com');
+    await login(context, page, 'hq@example.com');
     await page.goto(`${BASE}/dashboard`, { waitUntil: 'domcontentloaded' });
     await waitInertia(page);
     await shot(page, '38_dashboard.png', { fullPage: true });

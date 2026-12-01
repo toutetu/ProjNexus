@@ -304,7 +304,7 @@ const ideas: readonly Idea[] = [
                 タスク一覧は、同じ URL の中でカンバン / メンバー別 / 一覧の 3 ビューを
                 ピル型のトグルで切り替えます。タブではなくトグルにしたのは「同じデータを違う視点で見る」
                 意味をはっきりさせるためで、カンバン単独案・マトリクス案と比較したうえで採用しました。
-                ダッシュボードでは KPI と部門別の進捗、予算消費 70% 超の案件を抽出します。
+                ダッシュボードでは KPI、部門別と月次の予算・実績、予算消費 70% 超の案件を表示します。
                 同じ案件一覧でも、ロールによって見える範囲（自分・自部門・全社）を
                 サーバー側で切り替えます。
             </>
@@ -537,7 +537,7 @@ const technologies = [
     { term: 'フロントエンド', description: 'React 18 / TypeScript / Inertia.js 2 / Tailwind CSS' },
     { term: 'データベース', description: 'MySQL（テストは SQLite）。承認・タスク・予算の履歴を現在値と分けて保持' },
     { term: '認証・認可', description: 'Laravel Breeze / spatie/laravel-permission / Laravel Policy' },
-    { term: 'グラフ', description: 'Recharts（ダッシュボードの KPI・部門別進捗）' },
+    { term: 'グラフ', description: 'Recharts（ダッシュボードの部門別・月次の予算と実績）' },
     { term: 'テスト', description: 'PHPUnit Feature テスト。承認フロー・権限境界・再申請チェーン・変更履歴を検証' },
     { term: '公開環境', description: 'Laravel Cloud' },
 ] as const;

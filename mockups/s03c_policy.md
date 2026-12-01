@@ -26,20 +26,21 @@
 1. **予算合計**: `budget_amount` の合計、`formatCurrency`（mono）
 2. **実績合計**: `actual_amount` の合計、文字色 `text-brand-blue`（mono）
 3. **平均消費率**: `actualTotal / budgetTotal * 100` を **1 小数**で表示。**プログレスバーは未実装**（数値のみ）
-4. **要注意案件**: **`budget_amount > 0` かつ消費率 ≥ 86%** の件数（Controller の `warningCount`）。ラベルは UI 上「要注意案件」
+4. **要注意案件**: **`budget_amount > 0` かつ消費率 ≥ 86%** で、**完了以外**の件数（Controller の `warningCount`。2026-12 に完了案件を除外）。ラベルは UI 上「要注意案件」
 
-※ サマリーは **`$query` を clone した絞り込み後**の母集団で算出（検索・部門・消費率フィルタを反映）。閲覧範囲は `visibleTo` によりロールで異なる
+※ サマリーは **`$query` を clone した絞り込み後**の母集団で算出（検索・部門・消費率・状況フィルタを反映）。閲覧範囲は `visibleTo` によりロールで異なる
 
 ### フィルタバー
 - 検索ボックス: プレースホルダーは「案件名で検索」だが、**`q` は案件名・主担当・申請者・部門名を OR 部分一致**（`ProjectController@index` はタブ共通の `q` ブロック）
 - 部門セレクト: **DB の `departments`（本部タイプ除く）**。固定の「開発1部／2部／3部」ではない
-- 消費率セレクト: すべて / 60%未満 / 60-85% / 86-100% / 100%超 — パラメータは `safe` / `normal` / `warn` / `over`（閾値は Controller の `whereRaw` と一致）
+- 消費率セレクト: すべて / 60%未満 / 60-85% / 86-100% / 100%超 / 70%以上 — パラメータは `safe` / `normal` / `warn` / `over` / `alert`（条件は `Project::scopeConsumptionBand`。割り算を使わずに比べる）。`alert` はダッシュボードの「予算消費 70% 超の案件」と同じ条件（2026-12 追加）
+- 状況セレクト: すべて / 進行中 / 完了 — パラメータは `state=active`（完了以外）/ `state=completed`（タスクが1件以上あり、すべて完了）。予算タブだけで有効（2026-12 追加）
 - **「検索」ボタン**（secondary, sm）と **「クリア」**（outline ボタン）。申請タブのような brand-blue テキストリンクのみの構成ではない
 
 ### テーブル（ProjectTableBudgetTab）
 - **実装**: `ProjectTable.tsx` の `tab="budget"`（一覧ページは `Projects/Index.tsx` が `detailHref`・ソート状態を渡す）
 - 列構成: タイトル / 部門 / 予算額 / 実績額 / 消費率 / 更新日（**chevron 列は置かない** — 行クリックで詳細へ）
-- **タイトル列**: 案件名 + PRJ-ID（S-03b と同形式）
+- **タイトル列**: 案件名 + PRJ-ID（S-03b と同形式）。完了した案件は、PRJ-ID・部門の後ろに「完了」バッジ（開発タブの「完了」と同じ配色）
 - **予算額・実績額**: 右寄せ mono（例: `¥10,000,000`）。JPY はカンマ区切り、先頭に `¥` 固定
 - **消費率列**:
   - プログレスバー（`min-w-32`, `h-2`）+ パーセンテージ（`consumptionRate` は **小数1桁**）。その下に **残額**（`budget - actual`、`formatCurrency`）
