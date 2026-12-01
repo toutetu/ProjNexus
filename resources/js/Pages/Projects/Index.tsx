@@ -35,6 +35,8 @@ interface Props {
     assignee?: number | null;
     progress?: string | null;
     consumption?: string | null;
+    /** 予算タブの「状況」の絞り込み（active＝進行中、completed＝完了） */
+    state?: string | null;
     q?: string | null;
     departments?: Array<{ id: number; name: string }>;
     assignees?: Array<{ id: number; name: string }>;
@@ -68,6 +70,8 @@ interface ProjectListItem {
     inProgressTaskCount?: number;
     openTaskCount?: number;
     nearestTaskDueDate?: string | null;
+    /** タスクが1件以上あり、すべて完了している（開発タブ・予算タブ） */
+    isCompleted?: boolean;
     canEdit?: boolean;
     rejectedAt?: 'dept' | 'hq' | null;
     applicantSubmitsToHqDirect?: boolean;
@@ -544,6 +548,7 @@ export default function ProjectsIndex({
     assignee,
     progress,
     consumption,
+    state,
     q,
     departments = [],
     assignees = [],
@@ -709,6 +714,7 @@ export default function ProjectsIndex({
         nextAssignee,
         nextProgress,
         nextConsumption,
+        nextState,
     }: {
         nextTab: 'dev' | 'budget';
         keyword: string;
@@ -716,12 +722,14 @@ export default function ProjectsIndex({
         nextAssignee?: string;
         nextProgress?: string;
         nextConsumption?: string;
+        nextState?: string;
     }) => {
         const nextQ = keyword.trim();
         const departmentValue = (nextDepartment ?? String(department ?? '')).trim();
         const assigneeValue = (nextAssignee ?? String(assignee ?? '')).trim();
         const progressValue = (nextProgress ?? progress ?? '').trim();
         const consumptionValue = (nextConsumption ?? consumption ?? '').trim();
+        const stateValue = (nextState ?? state ?? '').trim();
         router.visit(route('projects.index'), {
             data: {
                 tab: nextTab,
@@ -734,11 +742,28 @@ export default function ProjectsIndex({
                 ...(nextTab === 'budget' && consumptionValue
                     ? { consumption: consumptionValue }
                     : {}),
+                ...(nextTab === 'budget' && stateValue ? { state: stateValue } : {}),
             },
             preserveScroll: true,
             preserveState: true,
             replace: true,
         });
+    };
+
+    // 予算タブの絞り込みフォームから、現在の入力値をまとめて取り出す
+    const readBudgetFilterForm = (form: HTMLFormElement | null | undefined) => {
+        const value = (name: string): string =>
+            String(
+                (form?.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | null)?.value ?? '',
+            );
+
+        return {
+            nextTab: 'budget' as const,
+            keyword: value('q'),
+            nextDepartment: value('department'),
+            nextConsumption: value('consumption'),
+            nextState: value('state'),
+        };
     };
 
     const changePage = (page: number) => {
@@ -784,6 +809,7 @@ export default function ProjectsIndex({
                 ...(department ? { department } : {}),
                 ...(q ? { q } : {}),
                 ...(consumption ? { consumption } : {}),
+                ...(state ? { state } : {}),
                 page: safePage,
             },
             preserveScroll: true,
@@ -1123,13 +1149,7 @@ export default function ProjectsIndex({
                                 className="flex flex-wrap items-center gap-3"
                                 onSubmit={(event) => {
                                     event.preventDefault();
-                                    const formData = new FormData(event.currentTarget);
-                                    submitProjectFilters({
-                                        nextTab: 'budget',
-                                        keyword: String(formData.get('q') ?? ''),
-                                        nextDepartment: String(formData.get('department') ?? ''),
-                                        nextConsumption: String(formData.get('consumption') ?? ''),
-                                    });
+                                    submitProjectFilters(readBudgetFilterForm(event.currentTarget));
                                 }}
                             >
                                 <div className="relative w-full max-w-[20rem]">
@@ -1146,24 +1166,7 @@ export default function ProjectsIndex({
                                     defaultValue={department ? String(department) : ''}
                                     className="min-w-[150px] rounded-md border border-brand-border bg-white px-3 py-2 pr-9 text-sm text-brand-dark focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
                                     onChange={(event) =>
-                                        submitProjectFilters({
-                                            nextTab: 'budget',
-                                            keyword: String(
-                                                (
-                                                    event.currentTarget.form?.elements.namedItem(
-                                                        'q',
-                                                    ) as HTMLInputElement | null
-                                                )?.value ?? '',
-                                            ),
-                                            nextDepartment: event.currentTarget.value,
-                                            nextConsumption: String(
-                                                (
-                                                    event.currentTarget.form?.elements.namedItem(
-                                                        'consumption',
-                                                    ) as HTMLSelectElement | null
-                                                )?.value ?? '',
-                                            ),
-                                        })
+                                        submitProjectFilters(readBudgetFilterForm(event.currentTarget.form))
                                     }
                                 >
                                     <option value="">部門：すべて</option>
@@ -1178,24 +1181,7 @@ export default function ProjectsIndex({
                                     defaultValue={consumption ?? ''}
                                     className="min-w-[170px] rounded-md border border-brand-border bg-white px-3 py-2 pr-9 text-sm text-brand-dark focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
                                     onChange={(event) =>
-                                        submitProjectFilters({
-                                            nextTab: 'budget',
-                                            keyword: String(
-                                                (
-                                                    event.currentTarget.form?.elements.namedItem(
-                                                        'q',
-                                                    ) as HTMLInputElement | null
-                                                )?.value ?? '',
-                                            ),
-                                            nextDepartment: String(
-                                                (
-                                                    event.currentTarget.form?.elements.namedItem(
-                                                        'department',
-                                                    ) as HTMLSelectElement | null
-                                                )?.value ?? '',
-                                            ),
-                                            nextConsumption: event.currentTarget.value,
-                                        })
+                                        submitProjectFilters(readBudgetFilterForm(event.currentTarget.form))
                                     }
                                 >
                                     <option value="">消費率：すべて</option>
@@ -1203,6 +1189,20 @@ export default function ProjectsIndex({
                                     <option value="normal">60-85%</option>
                                     <option value="warn">86-100%</option>
                                     <option value="over">100%超</option>
+                                    <option value="alert">70%以上</option>
+                                </select>
+                                <select
+                                    name="state"
+                                    defaultValue={state ?? ''}
+                                    aria-label="状況"
+                                    className="min-w-[150px] rounded-md border border-brand-border bg-white px-3 py-2 pr-9 text-sm text-brand-dark focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+                                    onChange={(event) =>
+                                        submitProjectFilters(readBudgetFilterForm(event.currentTarget.form))
+                                    }
+                                >
+                                    <option value="">状況：すべて</option>
+                                    <option value="active">進行中</option>
+                                    <option value="completed">完了</option>
                                 </select>
                                 <Button type="submit" variant="secondary" size="sm">
                                     検索
@@ -1218,6 +1218,7 @@ export default function ProjectsIndex({
                                             keyword: '',
                                             nextDepartment: '',
                                             nextConsumption: '',
+                                            nextState: '',
                                         })
                                     }
                                 >
@@ -1583,6 +1584,16 @@ export default function ProjectsIndex({
                                             <div className="mt-0.5 flex items-center gap-2 text-xs font-normal text-brand-muted">
                                                 <span className="font-mono">{projectCode(row.id)}</span>
                                                 <span>{row.department ?? '—'}</span>
+                                                {row.isCompleted && (
+                                                    <span
+                                                        className={cn(
+                                                            'rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                                                            progressBandClass.completed,
+                                                        )}
+                                                    >
+                                                        {progressBandLabel.completed}
+                                                    </span>
+                                                )}
                                             </div>
                                         </td>
                                         <td className="px-4 py-3.5 text-brand-dark">

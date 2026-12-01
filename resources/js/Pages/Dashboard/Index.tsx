@@ -15,6 +15,10 @@ interface DashboardProps {
         averageProgressRate: number;
         budgetConsumptionRate: number;
     };
+    /** 見出しの下に表示する集計の範囲（全部門の状況／○○部の状況／担当案件の状況） */
+    scopeLabel: string;
+    /** 予算額のある承認済み案件が1件以上あるか（ないときはグラフの代わりにメッセージを表示する） */
+    hasApprovedProjects: boolean;
     departmentBudget: Array<{
         name: string;
         budget: number;
@@ -38,6 +42,8 @@ interface DashboardProps {
 
 export default function DashboardIndex({
     kpi,
+    scopeLabel,
+    hasApprovedProjects,
     departmentBudget,
     budgetTrend,
     budgetAlerts,
@@ -50,14 +56,14 @@ export default function DashboardIndex({
             <div className="mb-6 flex items-end justify-between">
                 <div>
                     <h1 className="text-2xl font-bold text-brand-dark">ダッシュボード</h1>
-                    <p className="mt-1 text-sm text-brand-muted">全部門の状況</p>
+                    <p className="mt-1 text-sm text-brand-muted">{scopeLabel}</p>
                 </div>
                 <div className="text-xs text-brand-muted">最終更新: {updatedAt}</div>
             </div>
 
             <section className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
-                <DeptBudgetChart data={departmentBudget} />
-                <BudgetTrendChart data={budgetTrend} />
+                <DeptBudgetChart data={departmentBudget} empty={!hasApprovedProjects} />
+                <BudgetTrendChart data={budgetTrend} empty={!hasApprovedProjects} />
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <KpiCard
                         compact

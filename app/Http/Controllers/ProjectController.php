@@ -127,7 +127,8 @@ class ProjectController extends Controller
             'department' => ['nullable', 'integer', 'exists:departments,id'],
             'assignee' => ['nullable', 'integer', 'exists:users,id'],
             'progress' => ['nullable', 'in:not_started,in_progress,completing,completed'],
-            'consumption' => ['nullable', 'in:safe,normal,warn,over'],
+            'consumption' => ['nullable', Rule::in(Project::CONSUMPTION_BANDS)],
+            'state' => ['nullable', 'in:active,completed'],
         ]);
 
         $tab = $validated['tab'] ?? 'approval';
@@ -137,6 +138,8 @@ class ProjectController extends Controller
         $assigneeId = $validated['assignee'] ?? null;
         $progress = $validated['progress'] ?? null;
         $consumption = $validated['consumption'] ?? null;
+        // 状況（進行中／完了）の絞り込みは予算タブだけで使う
+        $state = $tab === 'budget' ? ($validated['state'] ?? null) : null;
         $q = isset($validated['q']) ? trim((string) $validated['q']) : null;
         if ($q === '') {
             $q = null;
@@ -238,15 +241,13 @@ class ProjectController extends Controller
         }
 
         if ($tab === 'budget' && $consumption !== null) {
-            // SQLite は金額が整数で保存されると整数どうしの割り算（切り捨て）になるため、1.0 を掛けて小数で比べる
-            $ratio = 'COALESCE(actual_amount, 0) * 1.0 / NULLIF(budget_amount, 0)';
-            match ($consumption) {
-                'safe' => $query->whereRaw("{$ratio} < 0.6"),
-                'normal' => $query->whereRaw("{$ratio} >= 0.6 AND {$ratio} < 0.86"),
-                'warn' => $query->whereRaw("{$ratio} >= 0.86 AND {$ratio} <= 1"),
-                'over' => $query->whereRaw("{$ratio} > 1"),
-                default => null,
-            };
+            $query->consumptionBand($consumption);
+        }
+
+        if ($state === 'active') {
+            $query->notCompleted();
+        } elseif ($state === 'completed') {
+            $query->completed();
         }
 
         $budgetSummary = null;
@@ -258,10 +259,20 @@ class ProjectController extends Controller
                 'budgetTotal' => $budgetTotal,
                 'actualTotal' => $actualTotal,
                 'averageConsumptionRate' => $budgetTotal > 0 ? round($actualTotal / $budgetTotal * 100, 1) : 0,
+                // 完了した案件は対応が不要なため、要注意案件には数えない
                 'warningCount' => (clone $query)
-                    ->whereRaw('budget_amount > 0 AND COALESCE(actual_amount, 0) / budget_amount >= 0.86')
+                    ->notCompleted()
+                    ->consumptionAtLeast(Project::CONSUMPTION_WARNING_PERCENT)
                     ->count(),
             ];
+
+            // 一覧で「完了」を表示するため、タスクの件数を数える
+            $query->withCount([
+                'tasks',
+                'tasks as closed_tasks_count' => static function ($taskQuery): void {
+                    $taskQuery->where('status', TaskStatus::Closed->value);
+                },
+            ]);
         }
 
         $perPage = $tab === 'approval' ? 5 : 15;
@@ -300,6 +311,7 @@ class ProjectController extends Controller
             'assignee' => $assigneeId,
             'progress' => $progress,
             'consumption' => $consumption,
+            'state' => $state,
             'q' => $q,
             'departments' => Department::query()
                 ->where('type', '!=', Department::TYPE_HEADQUARTERS)
@@ -343,6 +355,9 @@ class ProjectController extends Controller
                     'closedTaskCount' => (int) ($project->closed_tasks_count ?? 0),
                     'inProgressTaskCount' => (int) ($project->in_progress_tasks_count ?? 0),
                     'openTaskCount' => (int) ($project->open_tasks_count ?? 0),
+                    // 完了：タスクが1件以上あり、すべて完了（開発タブ・予算タブで件数を数えたときだけ判定できる）
+                    'isCompleted' => (int) ($project->tasks_count ?? 0) > 0
+                        && (int) ($project->closed_tasks_count ?? 0) === (int) $project->tasks_count,
                     'nearestTaskDueDate' => $project->tasks_min_due_date !== null
                         ? Carbon::parse($project->tasks_min_due_date)->toDateString()
                         : null,

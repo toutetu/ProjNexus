@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
+use App\Enums\TaskStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -14,6 +15,15 @@ use Illuminate\Support\Facades\Storage;
 class Project extends Model
 {
     use HasFactory;
+
+    /** ダッシュボードの「予算消費 70% 超の案件」と、予算一覧の絞り込み「70%以上」のしきい値（%） */
+    public const CONSUMPTION_ALERT_PERCENT = 70;
+
+    /** 予算一覧の「要注意案件」のしきい値（%） */
+    public const CONSUMPTION_WARNING_PERCENT = 86;
+
+    /** 予算一覧の消費率の絞り込みで使える値 */
+    public const CONSUMPTION_BANDS = ['safe', 'normal', 'warn', 'over', 'alert'];
 
     protected $fillable = [
         'parent_project_id',
@@ -144,6 +154,77 @@ class Project extends Model
                 ->where('status', '!=', ProjectStatus::Draft->value)
                 ->orWhere('applicant_id', $user->id);
         });
+    }
+
+    /**
+     * 完了：タスクが1件以上あり、すべてのタスクが完了（closed）の案件。
+     * 案件一覧（開発タブ）の絞り込み「完了」と同じ定義。
+     */
+    public function scopeCompleted(Builder $query): Builder
+    {
+        return $query
+            ->whereHas('tasks')
+            ->whereDoesntHave('tasks', static function (Builder $task): void {
+                $task->where('status', '!=', TaskStatus::Closed->value);
+            });
+    }
+
+    /**
+     * 完了以外：未完了のタスクがある案件（進行中）と、タスクがない案件。
+     */
+    public function scopeNotCompleted(Builder $query): Builder
+    {
+        return $query->where(static function (Builder $inner): void {
+            $inner
+                ->whereDoesntHave('tasks')
+                ->orWhereHas('tasks', static function (Builder $task): void {
+                    $task->where('status', '!=', TaskStatus::Closed->value);
+                });
+        });
+    }
+
+    /**
+     * 消費率（実績 ÷ 予算）が、しきい値（%）以上の案件。予算額が 0 または未設定の案件は含めない。
+     *
+     * 割り算を使わずに比べる。SQLite では、金額が整数で保存されていると割り算の結果が切り捨てになるため。
+     */
+    public function scopeConsumptionAtLeast(Builder $query, int $percent): Builder
+    {
+        return $query
+            ->where('budget_amount', '>', 0)
+            ->whereRaw('COALESCE(actual_amount, 0) * 100 >= budget_amount * ?', [$percent]);
+    }
+
+    /**
+     * 予算一覧の消費率の絞り込み。値は CONSUMPTION_BANDS のいずれか。
+     * いずれの帯も、予算額が 0 または未設定の案件は含めない。
+     */
+    public function scopeConsumptionBand(Builder $query, string $band): Builder
+    {
+        $actual = 'COALESCE(actual_amount, 0) * 100';
+
+        return match ($band) {
+            'safe' => $query->where('budget_amount', '>', 0)
+                ->whereRaw("{$actual} < budget_amount * 60"),
+            'normal' => $query->where('budget_amount', '>', 0)
+                ->whereRaw("{$actual} >= budget_amount * 60")
+                ->whereRaw("{$actual} < budget_amount * ?", [self::CONSUMPTION_WARNING_PERCENT]),
+            'warn' => $query->where('budget_amount', '>', 0)
+                ->whereRaw("{$actual} >= budget_amount * ?", [self::CONSUMPTION_WARNING_PERCENT])
+                ->whereRaw("{$actual} <= budget_amount * 100"),
+            'over' => $query->where('budget_amount', '>', 0)
+                ->whereRaw("{$actual} > budget_amount * 100"),
+            'alert' => $query->consumptionAtLeast(self::CONSUMPTION_ALERT_PERCENT),
+            default => $query,
+        };
+    }
+
+    /**
+     * 消費率の高い順に並べる。予算額が 0 より大きい案件に絞ってから使う。
+     */
+    public function scopeOrderByConsumptionDesc(Builder $query): Builder
+    {
+        return $query->orderByRaw('COALESCE(actual_amount, 0) * 1.0 / budget_amount DESC');
     }
 
     public function scopePendingFor(Builder $query, User $user): Builder
