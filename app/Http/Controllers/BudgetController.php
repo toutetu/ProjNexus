@@ -4,12 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
-use App\Models\ProjectBudgetHistory;
 use App\Models\Project;
+use App\Services\BudgetActualService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+
 class BudgetController extends Controller
 {
+    public function __construct(private readonly BudgetActualService $budgetActualService)
+    {
+    }
+
     public function edit(Request $request, Project $project): RedirectResponse
     {
         abort_unless($this->canUpdateBudget($request, $project), 403);
@@ -44,21 +49,8 @@ class BudgetController extends Controller
             ],
         );
 
-        $oldActualAmount = $project->actual_amount !== null ? (int) $project->actual_amount : null;
-        $newActualAmount = (int) $validated['actual_amount'];
-
-        $project->update([
-            'actual_amount' => $validated['actual_amount'],
-        ]);
-
-        if ($oldActualAmount !== $newActualAmount) {
-            ProjectBudgetHistory::query()->create([
-                'project_id' => $project->id,
-                'user_id' => $request->user()?->id,
-                'old_actual_amount' => $oldActualAmount,
-                'new_actual_amount' => $newActualAmount,
-            ]);
-        }
+        // 累計額の入力を、差額の実績明細として登録する（合計の再計算と変更履歴の記録を含む）
+        $this->budgetActualService->recordManualTotal($project, (int) $validated['actual_amount'], $request->user());
 
         $source = $request->string('source')->toString();
         if ($source === 'show-budget') {

@@ -103,6 +103,14 @@ class Project extends Model
         return $this->hasMany(ProjectBudgetHistory::class, 'project_id');
     }
 
+    /**
+     * 実績明細。projects.actual_amount は、この明細の合計を保存した値。
+     */
+    public function budgetActuals(): HasMany
+    {
+        return $this->hasMany(BudgetActual::class, 'project_id');
+    }
+
     public function attachments(): HasMany
     {
         return $this->hasMany(ProjectAttachment::class);
