@@ -231,16 +231,35 @@ class ProjectController extends Controller
         }
 
         if ($tab === 'dev' && $progress !== null) {
+            // 進捗の絞り込みは、WHERE 句（タスクを調べる副問い合わせ）で書く。HAVING 句は使わない。
+            // 集計関数のない問い合わせの HAVING 句は、SQLite（開発とテストの環境）ではエラーになるため
+            $hasOpenTask = static function ($taskQuery): void {
+                $taskQuery->where('status', '!=', TaskStatus::Closed->value);
+            };
+            $hasStartedTask = static function ($taskQuery): void {
+                $taskQuery->whereIn('status', [TaskStatus::Closed->value, TaskStatus::InProgress->value]);
+            };
+
             match ($progress) {
-                // 未完了のタスクあり：未完了のタスクが1件以上ある案件（ダッシュボードの進行中案件と同じ条件）。
-                // 件数の数え方が SQLite と MySQL で変わらないように、HAVING 句ではなく WHERE 句で絞り込む
-                'active' => $query->whereHas('tasks', static function ($taskQuery): void {
-                    $taskQuery->where('status', '!=', TaskStatus::Closed->value);
-                }),
-                'not_started' => $query->havingRaw('tasks_count = 0 OR closed_tasks_count = 0 AND in_progress_tasks_count = 0'),
-                'in_progress' => $query->havingRaw('tasks_count > 0 AND closed_tasks_count < tasks_count AND (closed_tasks_count > 0 OR in_progress_tasks_count > 0)'),
-                'completing' => $query->havingRaw('tasks_count > 0 AND (closed_tasks_count / tasks_count) >= 0.9 AND closed_tasks_count < tasks_count'),
-                'completed' => $query->havingRaw('tasks_count > 0 AND closed_tasks_count = tasks_count'),
+                // 未完了のタスクあり：未完了のタスクが1件以上ある案件（ダッシュボードの進行中案件と同じ条件）
+                'active' => $query->whereHas('tasks', $hasOpenTask),
+                // 未着手：完了したタスクも、進行中のタスクもない案件（タスクのない案件を含む）
+                'not_started' => $query->whereDoesntHave('tasks', $hasStartedTask),
+                // 進行中：未完了のタスクがあり、完了または進行中のタスクもある案件
+                'in_progress' => $query
+                    ->whereHas('tasks', $hasOpenTask)
+                    ->whereHas('tasks', $hasStartedTask),
+                // 完了間近：未完了のタスクがあり、完了したタスクが全体の 90% 以上の案件。
+                // 割り算を使わずに比べる（SQLite では、整数どうしの割り算が切り捨てになるため）
+                'completing' => $query
+                    ->whereHas('tasks', $hasOpenTask)
+                    ->whereRaw(
+                        '(select count(*) from tasks where tasks.project_id = projects.id and tasks.status = ?) * 10'
+                        .' >= (select count(*) from tasks where tasks.project_id = projects.id) * 9',
+                        [TaskStatus::Closed->value],
+                    ),
+                // 完了：タスクが1件以上あり、すべて完了した案件
+                'completed' => $query->completed(),
                 default => null,
             };
         }
