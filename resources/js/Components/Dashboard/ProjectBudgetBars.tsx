@@ -25,8 +25,11 @@ export const PROJECT_BAR_LIMIT = 15;
 
 const TITLE_MAX_LENGTH = 16;
 
+const NO_BREAK_SPACE = String.fromCharCode(0xa0);
+
+// 縦軸の案件名は1行で表示する（グラフの部品は空白で折り返すため、空白を改行しない空白に置き換える）
 const shorten = (title: string): string =>
-    title.length > TITLE_MAX_LENGTH ? `${title.slice(0, TITLE_MAX_LENGTH)}…` : title;
+    (title.length > TITLE_MAX_LENGTH ? `${title.slice(0, TITLE_MAX_LENGTH)}…` : title).replace(/ /g, NO_BREAK_SPACE);
 
 /** 案件別の予算と実績の横棒グラフ。予算額の大きい順に最大15件 */
 export default function ProjectBudgetBars({ data }: { data: ProjectBudgetBarItem[] }) {

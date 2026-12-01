@@ -32,21 +32,21 @@ export default function BudgetTrendChart({
 }: BudgetTrendChartProps) {
     return (
         <ClickableCard href={href}>
-            <div className="mb-3 flex items-start justify-between gap-2">
-                <div className="min-w-0">
+            <div className="mb-3">
+                <div className="flex items-start justify-between gap-2">
                     <h2 className="text-lg font-semibold text-brand-dark">月次 予算と実績（累計）</h2>
-                    <p className="mt-0.5 text-xs text-brand-muted">各月末時点の累計・点線は今月（集計中）（万円）</p>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1.5">
-                    <Link href={href} className="whitespace-nowrap text-sm font-medium text-brand-blue hover:underline">
+                    <Link href={href} className="shrink-0 whitespace-nowrap text-sm font-medium text-brand-blue hover:underline">
                         詳細 →
                     </Link>
+                </div>
+                <div className="mt-0.5 flex items-start justify-between gap-2">
+                    <p className="text-xs text-brand-muted">各月末時点の累計・点線は今月（集計中）（万円）</p>
                     {options.length > 0 && (
                         <select
                             aria-label="部署"
                             value={selection ?? ''}
                             onChange={(event) => onSelectionChange(event.currentTarget.value)}
-                            className="rounded-md border border-brand-border bg-white py-1 pl-2 pr-8 text-xs text-brand-dark focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+                            className="shrink-0 rounded-md border border-brand-border bg-white py-1 pl-2 pr-8 text-xs text-brand-dark focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
                         >
                             {options.map((option) => (
                                 <option key={option.value} value={option.value}>
