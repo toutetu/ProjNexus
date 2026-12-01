@@ -27,6 +27,7 @@
 - 検索ボックス（`max-w-[20rem]` 相当）: UI のプレースホルダーは「案件名・申請者で検索」だが、**サーバー側の `q` は案件名・主担当名・申請者名・部門名を OR で部分一致**（`ProjectController@index` と申請タブと同じクエリブロック）
 - 部門セレクト: **DB の `departments`（本部タイプ除く）** を一覧表示。固定の「開発1部／2部／3部」ではない
 - 進捗セレクト（開発タブ固有）: すべて / 未完了のタスクあり / 未着手（0%）/ 進行中 / 完了間近（90%+）/ 完了 — クエリパラメータ値は `active` / `not_started` / `in_progress` / `completing` / `completed`。`active`（2026-12 追加）は未完了のタスクが1件以上ある案件で、ダッシュボードの KPI「進行中案件」「平均進捗率」からの移動先（件数が KPI と一致する）
+  - `not_started` / `in_progress` / `completing` / `completed` は、行の進捗帯ピルと同じ区分（2026-12 に統一）。案件の進捗率（完了タスク数 ÷ タスク数。四捨五入した整数）で決める：未着手 0%（完了タスクなし。タスクのない案件を含む）/ 進行中 1〜89% / 完了間近 90〜99% / 完了 100%（全タスク完了）。4区分は重ならない。判定は `Project::progressBand()` と `Project::scopeProgressBand()` にまとめてあり、行の表示と絞り込みの両方がこれを使う
 - **主担当で絞り込み**: Controller は `assignee`（ユーザー ID）を受け付け、`primary_assignee_id` で絞る。**現状の開発タブフォームにはセレクトがなく UI 未実装**（`assignees` は Inertia props で渡っている）
 - 右端「クリア」: 実装は **`Button`（outline, sm）**。申請タブのような brand-blue テキストリンク風ではない
 - ※ ステータスフィルタは **なし**（dev タブは `Project::scopeForTab` で **`approved` 固定**）
@@ -34,14 +35,14 @@
 ### テーブル（ProjectTableDevTab）
 - **実装**: `ProjectTable.tsx` の `tab="dev"`（一覧ページは `Projects/Index.tsx` が `detailHref`・ソート状態を渡す）
 - 列構成: タイトル / 部門 / 主担当 / タスク進捗 / 期限 / 最終更新（**chevron 列は置かない** — 行クリックで詳細へ）
-- **タイトル列**: 案件名（font-medium）+ サブ行に PRJ-ID（mono）と進捗帯ピル等。PRJ-ID 形式は実装どおり **`PRJ-{案件id を4桁ゼロ埋め}`**（例: `PRJ-0042`）。モック表記の `PRJ-2026-0042` とは異なる
+- **タイトル列**: 案件名（font-medium）+ サブ行に PRJ-ID（mono）と進捗帯ピル。幅が狭いときは、ピルを PRJ-ID の下の行に回す（PRJ-ID やピルの途中では折り返さない）。PRJ-ID 形式は実装どおり **`PRJ-{案件id を4桁ゼロ埋め}`**（例: `PRJ-0042`）。モック表記の `PRJ-2026-0042` とは異なる
 - **主担当列**: avatar（イニシャル円、グラデーション背景） + 氏名
 - **タスク進捗列**:
   - プログレスバー（w-32, h-2）+ パーセンテージ（右側 mono、w-10）
   - バー色: 通常=`var(--brand-blue)`、95%以上=`#16A34A`（緑、完了間近）
-  - 進捗率・集計: `withCount` で **`closed` のみ**を完了として分子に使う（`TaskStatus::Closed`）。**`resolved` は分子に含めない**（設計メモの「課題2」で resolved を含める案は **現未適用**）。進捗バーはフロントの `taskProgress()`（`closedTaskCount / taskCount`）
+  - 進捗率・集計: `withCount` で **`closed` のみ**を完了として分子に使う（`TaskStatus::Closed`）。**`resolved` は分子に含めない**（設計メモの「課題2」で resolved を含める案は **現未適用**）。進捗率と進捗帯はサーバーで計算し（`Project::progressRate()` / `Project::progressBand()`）、行の `progressRate` / `progressBand` として渡す。0% は完了タスクが1件もない場合だけ、100% は全タスク完了の場合だけ（途中の値は 1〜99 に収める）。案件の詳細（S-04）の進捗率も同じ計算
 - **期限列**: `nearestTaskDueDate` は **`tasks.due_date` の最小値**（`withMin('tasks', 'due_date')`）。日付 + 残日数ラベルは `projectTableUtils.dueDateMeta` — **14日以内**を強調（赤）、**31日以内**がオレンジ系、それ以外 muted（クラス名は Tailwind 直書きでモックの `.dl-soon` 等とは別）
-- **完了間近バッジ**（`.pill-completing`、紫）: 進捗 90% 以上の行のタイトル横に表示
+- **完了間近の表示**（紫）: 進捗帯ピルの「完了間近」（進捗 90〜99%）で示す。以前は進捗帯ピルとは別に完了間近バッジも表示していたが、同じラベルが2つ並ぶため、進捗帯ピルに一本化した（2026-12）
 - 行全体が row-click → `projects.show?id=&detailTab=tasks`（S-04 詳細のタスクタブ相当）
 
 ### ページネーション

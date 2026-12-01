@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 /**
- * 分析ページの基準値（設計 05-analysis-pages.md の10章。11章 T-P13、T-P14）。
+ * 分析ページの基準値（設計 05-analysis-pages.md の10章。11章 T-P13、T-P14）と、進捗の区分の基準値（15.5。T-B6）。
  * デモデータを基準日 2026-12-01 で投入した場合の値と照合する。
  */
 class AnalysisReferenceValuesTest extends TestCase
@@ -220,5 +220,25 @@ class AnalysisReferenceValuesTest extends TestCase
 
         $this->assertSame(4, $this->props('hq@example.com', 'projects.index', ['tab' => 'approval', 'filter' => 'pending'])['projects']['total']);
         $this->assertSame(62.4, $this->props('hq@example.com', 'projects.index', ['tab' => 'budget'])['budgetSummary']['averageConsumptionRate']);
+    }
+
+    public function test_progress_filters_show_the_reference_numbers(): void
+    {
+        // 15.5 進捗の区分（本部管理者、承認済み 25 件）
+        $list = fn (array $query): array => $this->props('hq@example.com', 'projects.index', ['tab' => 'dev', ...$query])['projects'];
+
+        $this->assertSame(25, $list([])['total']);
+        foreach (['not_started' => 1, 'in_progress' => 14, 'completing' => 0, 'completed' => 10] as $band => $count) {
+            $this->assertSame($count, $list(['progress' => $band])['total'], $band);
+        }
+
+        // 完了したタスクがなく、進行中のタスクがある案件は、未着手に入る
+        $notStarted = $list(['progress' => 'not_started'])['data'];
+        $this->assertSame(
+            [['部品発注ワークフロー改善', 8, 0, 1, 0, 'not_started']],
+            array_map(static fn (array $row): array => [
+                $row['title'], $row['taskCount'], $row['closedTaskCount'], $row['inProgressTaskCount'], $row['progressRate'], $row['progressBand'],
+            ], $notStarted),
+        );
     }
 }

@@ -69,6 +69,9 @@ interface ProjectListItem {
     closedTaskCount?: number;
     inProgressTaskCount?: number;
     openTaskCount?: number;
+    /** 進捗率（%）と進捗の区分。サーバーが、絞り込みと同じ定義で決める（開発タブ） */
+    progressRate?: number | null;
+    progressBand?: ProgressBand | null;
     nearestTaskDueDate?: string | null;
     /** タスクが1件以上あり、すべて完了している（開発タブ・予算タブ） */
     isCompleted?: boolean;
@@ -174,12 +177,6 @@ const avatarClassByName = (name: string): string => {
 
 const projectCode = (id: number): string => `PRJ-${String(id).padStart(4, '0')}`;
 
-const taskProgress = (project: ProjectListItem): number => {
-    const total = project.taskCount ?? 0;
-    if (total === 0) return 0;
-    return Math.round(((project.closedTaskCount ?? 0) / total) * 100);
-};
-
 type TabSortDir = 'asc' | 'desc';
 
 type DevSortKey =
@@ -211,7 +208,7 @@ function compareDevProjects(
             return va.localeCompare(vb, 'ja') * mul;
         }
         case 'taskProgress':
-            return (taskProgress(a) - taskProgress(b)) * mul;
+            return ((a.progressRate ?? 0) - (b.progressRate ?? 0)) * mul;
         case 'nearestDue': {
             const ta = a.nearestTaskDueDate
                 ? Date.parse(`${a.nearestTaskDueDate}T00:00:00`)
@@ -279,16 +276,8 @@ function TableSortHeader<T extends string>({
     );
 }
 
+/** 進捗の区分。判定はサーバー（Project::progressBand）で行い、画面は受け取った値を表示する */
 type ProgressBand = 'not_started' | 'in_progress' | 'completing' | 'completed';
-
-const projectProgressBand = (project: ProjectListItem): ProgressBand => {
-    const total = project.taskCount ?? 0;
-    const rate = taskProgress(project);
-    if (total === 0 || rate === 0) return 'not_started';
-    if (rate >= 100) return 'completed';
-    if (rate >= 90) return 'completing';
-    return 'in_progress';
-};
 
 const progressBandLabel: Record<ProgressBand, string> = {
     not_started: '未着手',
@@ -1416,7 +1405,8 @@ export default function ProjectsIndex({
                             </thead>
                             <tbody className="divide-y divide-brand-border">
                                 {devSortedRows.map((row) => {
-                                    const progressRate = taskProgress(row);
+                                    const progressRate = row.progressRate ?? 0;
+                                    const progressBand = row.progressBand ?? 'not_started';
                                     const total = row.taskCount ?? 0;
 
                                     return (
@@ -1432,21 +1422,16 @@ export default function ProjectsIndex({
                                             >
                                                 {row.title}
                                             </Link>
-                                            <div className="mt-0.5 flex items-center gap-2 text-xs font-normal text-brand-muted">
-                                                <span className="font-mono">{projectCode(row.id)}</span>
+                                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-brand-muted">
+                                                <span className="whitespace-nowrap font-mono">{projectCode(row.id)}</span>
                                                 <span
                                                     className={cn(
-                                                        'rounded-full px-2 py-0.5 text-[10px] font-semibold',
-                                                        progressBandClass[projectProgressBand(row)],
+                                                        'whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                                                        progressBandClass[progressBand],
                                                     )}
                                                 >
-                                                    {progressBandLabel[projectProgressBand(row)]}
+                                                    {progressBandLabel[progressBand]}
                                                 </span>
-                                                {progressRate >= 90 && total > 0 && progressRate < 100 && (
-                                                    <span className="rounded-full bg-[#EDE9FE] px-2 py-0.5 text-[10px] font-semibold text-[#5B21B6]">
-                                                        完了間近
-                                                    </span>
-                                                )}
                                             </div>
                                         </td>
                                         <td className="px-4 py-3.5 text-brand-dark">

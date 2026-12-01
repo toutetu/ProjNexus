@@ -70,6 +70,8 @@ interface ProjectShowData {
     rejectedAt?: 'dept' | 'hq' | null;
     rejectedComment?: string | null;
     applicantSubmitsToHqDirect?: boolean;
+    /** 進捗率（%）。サーバーが、案件一覧（開発タブ）と同じ計算で求める */
+    progressRate: number;
     approvals: ApprovalTimelineItem[];
     tasks: TaskListItem[];
     budgetHistories: Array<{
@@ -586,7 +588,7 @@ export default function ProjectsShow({
     const approvalLevel: 'dept' | 'hq' = canApproveDept ? 'dept' : 'hq';
     const taskCount = project.tasks.length;
     const closedTaskCount = project.tasks.filter((task) => task.status === 'closed').length;
-    const projectProgress = taskCount === 0 ? 0 : Math.round((closedTaskCount / taskCount) * 100);
+    const projectProgress = project.progressRate;
     const taskProgressTone = progressRateTone(projectProgress);
     const budgetRate = consumptionRate(project.actualAmount, project.budgetAmount);
     const editingTask =

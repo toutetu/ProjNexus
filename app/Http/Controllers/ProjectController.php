@@ -126,7 +126,7 @@ class ProjectController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
             'department' => ['nullable', 'integer', 'exists:departments,id'],
             'assignee' => ['nullable', 'integer', 'exists:users,id'],
-            'progress' => ['nullable', 'in:active,not_started,in_progress,completing,completed'],
+            'progress' => ['nullable', Rule::in(['active', ...Project::PROGRESS_BANDS])],
             'consumption' => ['nullable', Rule::in(Project::CONSUMPTION_BANDS)],
             'state' => ['nullable', 'in:active,completed'],
         ]);
@@ -231,37 +231,15 @@ class ProjectController extends Controller
         }
 
         if ($tab === 'dev' && $progress !== null) {
-            // 進捗の絞り込みは、WHERE 句（タスクを調べる副問い合わせ）で書く。HAVING 句は使わない。
-            // 集計関数のない問い合わせの HAVING 句は、SQLite（開発とテストの環境）ではエラーになるため
-            $hasOpenTask = static function ($taskQuery): void {
-                $taskQuery->where('status', '!=', TaskStatus::Closed->value);
-            };
-            $hasStartedTask = static function ($taskQuery): void {
-                $taskQuery->whereIn('status', [TaskStatus::Closed->value, TaskStatus::InProgress->value]);
-            };
-
-            match ($progress) {
+            if ($progress === 'active') {
                 // 未完了のタスクあり：未完了のタスクが1件以上ある案件（ダッシュボードの進行中案件と同じ条件）
-                'active' => $query->whereHas('tasks', $hasOpenTask),
-                // 未着手：完了したタスクも、進行中のタスクもない案件（タスクのない案件を含む）
-                'not_started' => $query->whereDoesntHave('tasks', $hasStartedTask),
-                // 進行中：未完了のタスクがあり、完了または進行中のタスクもある案件
-                'in_progress' => $query
-                    ->whereHas('tasks', $hasOpenTask)
-                    ->whereHas('tasks', $hasStartedTask),
-                // 完了間近：未完了のタスクがあり、完了したタスクが全体の 90% 以上の案件。
-                // 割り算を使わずに比べる（SQLite では、整数どうしの割り算が切り捨てになるため）
-                'completing' => $query
-                    ->whereHas('tasks', $hasOpenTask)
-                    ->whereRaw(
-                        '(select count(*) from tasks where tasks.project_id = projects.id and tasks.status = ?) * 10'
-                        .' >= (select count(*) from tasks where tasks.project_id = projects.id) * 9',
-                        [TaskStatus::Closed->value],
-                    ),
-                // 完了：タスクが1件以上あり、すべて完了した案件
-                'completed' => $query->completed(),
-                default => null,
-            };
+                $query->whereHas('tasks', static function ($taskQuery): void {
+                    $taskQuery->where('status', '!=', TaskStatus::Closed->value);
+                });
+            } else {
+                // 未着手・進行中・完了間近・完了：行に表示する進捗の区分（Project::progressBand）と同じ定義で絞り込む
+                $query->progressBand($progress);
+            }
         }
 
         if ($tab === 'budget' && $consumption !== null) {
@@ -349,7 +327,7 @@ class ProjectController extends Controller
                 ->get(),
             'budgetSummary' => $budgetSummary,
             'tabCounts' => $tabCounts,
-            'projects' => $paginator->through(function (Project $project) use ($user, $rejectionInfoByProjectId) {
+            'projects' => $paginator->through(function (Project $project) use ($user, $rejectionInfoByProjectId, $tab) {
                 $rejectedAt = null;
                 $rejectedComment = null;
                 if ($project->status === ProjectStatus::Rejected) {
@@ -360,6 +338,9 @@ class ProjectController extends Controller
                         $rejectedComment = $info['comment'] ?? null;
                     }
                 }
+
+                $taskCount = (int) ($project->tasks_count ?? 0);
+                $closedTaskCount = (int) ($project->closed_tasks_count ?? 0);
 
                 return [
                     'id' => $project->id,
@@ -375,13 +356,15 @@ class ProjectController extends Controller
                     'estimatedAmount' => $project->estimated_amount,
                     'budgetAmount' => $project->budget_amount,
                     'actualAmount' => $project->actual_amount,
-                    'taskCount' => (int) ($project->tasks_count ?? 0),
-                    'closedTaskCount' => (int) ($project->closed_tasks_count ?? 0),
+                    'taskCount' => $taskCount,
+                    'closedTaskCount' => $closedTaskCount,
                     'inProgressTaskCount' => (int) ($project->in_progress_tasks_count ?? 0),
                     'openTaskCount' => (int) ($project->open_tasks_count ?? 0),
+                    // 進捗率と進捗の区分（開発タブ）。絞り込み（progress）と同じ定義で決める
+                    'progressRate' => $tab === 'dev' ? Project::progressRate($taskCount, $closedTaskCount) : null,
+                    'progressBand' => $tab === 'dev' ? Project::progressBand($taskCount, $closedTaskCount) : null,
                     // 完了：タスクが1件以上あり、すべて完了（開発タブ・予算タブで件数を数えたときだけ判定できる）
-                    'isCompleted' => (int) ($project->tasks_count ?? 0) > 0
-                        && (int) ($project->closed_tasks_count ?? 0) === (int) $project->tasks_count,
+                    'isCompleted' => $taskCount > 0 && $closedTaskCount === $taskCount,
                     'nearestTaskDueDate' => $project->tasks_min_due_date !== null
                         ? Carbon::parse($project->tasks_min_due_date)->toDateString()
                         : null,
@@ -501,6 +484,11 @@ class ProjectController extends Controller
                 'rejectedAt' => $rejectedAt,
                 'rejectedComment' => $rejectedComment,
                 'applicantSubmitsToHqDirect' => $applicantIsDeptManager,
+                // 進捗率（%）。案件一覧（開発タブ）と同じ計算
+                'progressRate' => Project::progressRate(
+                    $project->tasks->count(),
+                    $project->tasks->filter(fn (ProjectWorkItem $task) => $task->status === TaskStatus::Closed)->count(),
+                ),
                 'approvals' => $project->approvals->map(fn (Approval $approval) => [
                     'level' => $approval->level->value,
                     'action' => $approval->action->value,
