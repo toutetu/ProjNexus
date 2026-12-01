@@ -306,6 +306,26 @@ async function main() {
     await waitInertia(page);
     await shot(page, '38_dashboard.png', { fullPage: true });
 
+    // --- 38a / 38b 分析ページ（部門別分析、月次分析） ---
+    // 画面は内側の領域でスクロールするため、内容が入る高さに広げてから撮る。マウスはグラフの外に置く
+    for (const [url, name] of [
+        ['/dashboard/departments', '38a_dashboard_departments.png'],
+        ['/dashboard/trend', '38b_dashboard_trend.png'],
+    ]) {
+        await page.goto(`${BASE}${url}`, { waitUntil: 'domcontentloaded' });
+        await waitInertia(page);
+        const height = await page.evaluate(() => {
+            const scroller = document.querySelector('main .overflow-y-scroll');
+            const header = document.querySelector('main header');
+            return Math.ceil((scroller ? scroller.scrollHeight : 900) + (header ? header.getBoundingClientRect().height : 64));
+        });
+        await page.setViewportSize({ width: 1280, height: Math.max(900, height) });
+        await page.mouse.move(1100, 120);
+        await page.waitForTimeout(2500);
+        await shot(page, name, { fullPage: true });
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+
     // --- 39 hq member tasks no dept ---
     await login(context, page, 'hq@example.com');
     await page.goto(`${BASE}/member-tasks`, { waitUntil: 'domcontentloaded' });

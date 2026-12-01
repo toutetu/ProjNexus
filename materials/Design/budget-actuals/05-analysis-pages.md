@@ -1,6 +1,6 @@
 # 05. 追補：ダッシュボードの操作と分析ページ
 
-作成日: 2026-12-01 / 版: 0.2 / 状態: 確定（2026-12-01）・未実装
+作成日: 2026-12-01 / 版: 0.3 / 状態: 実装済み（2026-12-01）
 
 [01](01-database-design.md)〜[04](04-accounting-integration.md) の実装を画面で確認した結果、追加の要望が出た。この資料は、その要望に対する設計をまとめる。集計の用語（予算対象、完了、進行中など）は [02](02-aggregation.md) の定義を使う。
 
@@ -574,3 +574,24 @@ C8 は、指示により確定した。C9〜C13 は、提示した案のとお�
 - 過去の時点での状況（進行中・完了）の再現。
 - 年度をまたぐ案件の予算の配分。
 - 申請者に、他の部門の集計値を表示すること。
+
+## 14. 実装の記録（2026-12-01）
+
+9.1 の手順で実装した。
+
+| 区分 | 内容 |
+|---|---|
+| サーバー | `AnalysisPeriod`、`BudgetAnalysisService`、`DashboardAnalysisController` を追加。`DashboardController` の集計をサービスに移し、集計期間・集計値の範囲・部署の選択を加えた。ルート `dashboard.departments`、`dashboard.trend` を追加 |
+| 画面 | `Pages/Dashboard/Departments.tsx`、`Pages/Dashboard/Trend.tsx` を追加。部品は `Components/Dashboard/` の `ClickableCard`、`DeptBudgetBars`、`CumulativeTrendChart`、`ProjectBudgetBars`、`MonthlyBudgetBars`、`AnalysisFilters`、`AnalysisSummaryCards`、`AnalysisTables` |
+| テスト | `AnalysisPeriodTest`（10件。T-P1、T-P2、T-P9）、`DashboardAnalysisTest`（13件。T-P3〜T-P18）、`AnalysisReferenceValuesTest`（4件。10章の基準値、T-P13、T-P14）。既存の `DashboardAggregationTest` と `DemoDataSeederTest` は、部門別グラフの範囲の変更に合わせて改めた |
+| 資料 | `mockups/s02_policy.md`、`s02a_policy.md`（新規）、`s02b_policy.md`（新規）、`s03b_policy.md`、`screen_flow.md`、`system_spec.md`、利用マニュアル（Q9、画像 38・38a・38b）|
+
+設計を補った点：
+
+- 開発タブの「未完了のタスクあり」は、WHERE 句（`whereHas`）で絞り込む。KPI の進行中案件と同じ書き方で、件数の数え方が SQLite と MySQL で変わらない。
+- 部門別グラフの棒の幅を 24px に固定し、予算と実績の棒を隣り合わせにした。横に広いグラフで棒が離れ、予算の高さを示す線がずれるため。
+- 案件別の横棒グラフで対象が15件を超える場合は、グラフの上に「予算額の大きい順に 15 件を表示」と示す。
+
+既知の問題（今回の変更の前からあるもの）：
+
+- 開発タブの進捗の絞り込みのうち、未着手・進行中・完了間近・完了は HAVING 句を使っている。SQLite（開発とテストの環境）では一覧の件数を数える処理がエラーになる。公開環境の MySQL では動作する。

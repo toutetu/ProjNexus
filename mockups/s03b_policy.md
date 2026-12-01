@@ -26,7 +26,7 @@
 ### フィルタバー
 - 検索ボックス（`max-w-[20rem]` 相当）: UI のプレースホルダーは「案件名・申請者で検索」だが、**サーバー側の `q` は案件名・主担当名・申請者名・部門名を OR で部分一致**（`ProjectController@index` と申請タブと同じクエリブロック）
 - 部門セレクト: **DB の `departments`（本部タイプ除く）** を一覧表示。固定の「開発1部／2部／3部」ではない
-- 進捗セレクト（開発タブ固有）: すべて / 未着手（0%）/ 進行中 / 完了間近（90%+）/ 完了 — クエリパラメータ値は `not_started` / `in_progress` / `completing` / `completed`
+- 進捗セレクト（開発タブ固有）: すべて / 未完了のタスクあり / 未着手（0%）/ 進行中 / 完了間近（90%+）/ 完了 — クエリパラメータ値は `active` / `not_started` / `in_progress` / `completing` / `completed`。`active`（2026-12 追加）は未完了のタスクが1件以上ある案件で、ダッシュボードの KPI「進行中案件」「平均進捗率」からの移動先（件数が KPI と一致する）
 - **主担当で絞り込み**: Controller は `assignee`（ユーザー ID）を受け付け、`primary_assignee_id` で絞る。**現状の開発タブフォームにはセレクトがなく UI 未実装**（`assignees` は Inertia props で渡っている）
 - 右端「クリア」: 実装は **`Button`（outline, sm）**。申請タブのような brand-blue テキストリンク風ではない
 - ※ ステータスフィルタは **なし**（dev タブは `Project::scopeForTab` で **`approved` 固定**）

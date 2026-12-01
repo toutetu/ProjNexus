@@ -25,7 +25,8 @@
 
 - タスク完了の確認工程（実装者が `resolved` で完了報告 → 確認者が `closed` で承認・`reviewer_id`）
 - **S-14 タスク一覧**（カンバン / メンバー別 / 一覧の3ビュー・ロール別初期表示）
-- **S-02 ダッシュボード**（`/dashboard`。Recharts で KPI / 部門別の予算と実績 / 月次の予算と実績（累計）/ 予算70%超案件）
+- **S-02 ダッシュボード**（`/dashboard`。Recharts で KPI / 部門別の予算と実績 / 月次の予算と実績（累計）/ 予算70%超案件。上段のグラフと KPI から詳細の画面に移る）
+- **S-02a 部門別分析**（`/dashboard/departments`）と **S-02b 月次分析**（`/dashboard/trend`）。集計期間・部署・状況などの条件を変えて予算と実績を検討する（設計は `materials/Design/budget-actuals/05-analysis-pages.md`）
 - タスク詳細画面（S-09、編集は S-10 モーダルで代替）
 
 ### 実装しない（課題2・後回し）
@@ -86,7 +87,9 @@
 | 承認待ち（独立画面なし） | `/projects?tab=approval&filter=pending` |
 | タスク一覧 S-14 | `/member-tasks?view=` に `board` / `members` / `list`（初期 view: applicant=`board`、dept_manager・hq_manager=`members`）。共通フィルタ: `keyword`, `task_type`, `status`, `assignee_id`（`__unassigned` 可）, `reviewer_id`, `project_id`, `priority`, `due`（`overdue` / `week` / `month` / `unset` / `date`）, `due_date`（`due=date` 時） |
 | 案件詳細タブ | `/projects/{id}?detailTab=` に `apply` / `tasks` / `budget` / `history`（互換: `overview` ≒ `apply`） |
-| ダッシュボード | `/dashboard` |
+| ダッシュボード | `/dashboard`（月次グラフの部署: `trend_department` に `all` または部門の ID。本部管理者と部門管理者だけ） |
+| 部門別分析 S-02a | `/dashboard/departments`。条件: `period`（`last6` / `last12` / `fiscal` / `all` / `custom`）, `from`・`to`（`YYYY-MM`。`custom` 時）, `state`（`active` / `completed`）, `department`（案件別の内訳を表示できる部門の ID） |
+| 月次分析 S-02b | `/dashboard/trend`。条件: `department`（`all` または部門の ID）, `period`（`last6` / `last12` / `fiscal` / `custom`）, `from`・`to`, `mode`（`cumulative` / `monthly`）, `state` |
 | 案件一覧（運用上のよく使う起点） | `/projects?tab=approval`（ナビ「申請・承認」等。Breeze ログイン直後の既定は `/dashboard`） |
 | 下書き案件の削除 | `DELETE /projects/{id}`（Inertia）。**下書き**かつ**申請者本人**かつ**子案件なし**のみ可（`ProjectPolicy::delete`・編集画面の確認ダイアログ） |
 
@@ -155,6 +158,7 @@
 - **予算**: 申請時 `estimated_amount` → 本部承認で `budget_amount` 確定（転記）→ 実績は `budget_actuals` に明細で積み上げ、`actual_amount` は明細の合計（`BudgetActualService`）
 - **予算履歴**: 累計額の変更を `project_budget_histories` に記録し案件詳細の履歴タブへ
 - **月次集計**: ダッシュボードの月次グラフは、明細の計上日（`applied_on`）で月を判定する。定義は `materials/Design/budget-actuals/02-aggregation.md`
+- **分析の集計**: 部門別の集計は、承認日が集計期間内の案件を対象にし、実績は集計期間の終了日までの計上を合計する。他の部門の集計値は本部管理者と部門管理者に表示し、案件別の内訳は閲覧範囲（`visibleTo`）だけにする（`App\Services\BudgetAnalysisService`、`App\Support\AnalysisPeriod`。定義は `05-analysis-pages.md`）
 - **消費率**: DB カラムではなく `actual_amount / budget_amount * 100` で算出。しきい値との比較は割り算を使わない（`Project::scopeConsumptionAtLeast`。SQLite の整数の割り算による切り捨てを避ける）
 - **タスク 4 値・遷移**:
   - `open`（未着手）/ `in_progress` / `resolved`（確認待ち）/ `closed`（完了）
