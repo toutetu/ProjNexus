@@ -1,6 +1,7 @@
 // ダッシュボード、部門別分析、月次分析が、目標の表示領域で縦にスクロールしないことを確かめる。
 // 案件一覧（1ページ5件）も確かめる。
-// 設計：materials/Design/budget-actuals/06-one-screen-layout.md の7章（T-L1〜T-L5）と10章（T-L8）
+// 案件詳細、新規申請、案件編集は、見出しが上部のバーに1つだけあることと、長い案件名でも表示が重ならないことを確かめる。
+// 設計：materials/Design/budget-actuals/06-one-screen-layout.md の7章（T-L1〜T-L5）、10章（T-L8）、11章（T-L9、T-L10）
 //
 // 使い方：デモデータを投入した確認用のサーバーを起動してから実行する。
 //   BASE_URL=http://127.0.0.1:8000 npm run check:one-screen
@@ -61,6 +62,53 @@ const monthsBefore = (count) => {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 };
 
+/** 案件一覧（申請・承認のタブ）から、指定したステータスの案件のIDを1つ得る。editable を指定すると、編集できる案件に限る */
+async function findProjectId(page, status, { editable = false } = {}) {
+    await page.goto(`${BASE}/projects?tab=approval&status=${status}&per_page=5`, { waitUntil: 'domcontentloaded' });
+    const props = JSON.parse(await page.locator('#app').getAttribute('data-page')).props;
+    const found = props.projects.data.find((project) => !editable || project.canEdit);
+    if (!found) throw new Error(`ステータスが ${status} の案件が、一覧の先頭のページにありません`);
+    return found.id;
+}
+
+/** ページを開き、見出し（h1）が上部のバーと内容に、それぞれいくつあるかを数える */
+async function countHeadings(page, url) {
+    await page.goto(`${BASE}${url}`, { waitUntil: 'networkidle' });
+    return page.evaluate(() => ({
+        inBar: document.querySelectorAll('main > header h1').length,
+        inContent: document.querySelectorAll('main [data-scroll-container] h1').length,
+        total: document.querySelectorAll('h1').length,
+    }));
+}
+
+/** 上部のバーのページ名を長い案件名に書き換えて、左側と右側の重なり、補足の隠れ、横のはみ出しを測る */
+async function measureLongTitle(page, url, title) {
+    await page.goto(`${BASE}${url}`, { waitUntil: 'networkidle' });
+    return page.evaluate((longTitle) => {
+        const header = document.querySelector('main > header');
+        const [left, right] = header.children;
+        const heading = header.querySelector('h1');
+        heading.textContent = longTitle;
+        const subtitle = left.lastElementChild;
+        const scroller = document.querySelector('main [data-scroll-container]');
+        const box = (element) => element.getBoundingClientRect();
+        return {
+            // 左側と右側の間隔（0 以上なら重なっていない）
+            gap: Math.round(box(right).left - box(left).right),
+            // 右側が上部のバーからはみ出した幅
+            asideOverflow: Math.round(box(right).right - box(header).right),
+            // 補足が左側の枠からはみ出して隠れた幅（補足がないときは判定できないため、大きな値にする）
+            subtitleHidden: subtitle.tagName === 'NAV' ? 9999 : Math.round(box(subtitle).right - box(left).right),
+            // ページ名が省略されている（入りきらない分が隠れている）か
+            truncated: heading.scrollWidth > heading.clientWidth,
+            pageWidthOverflow: Math.max(
+                scroller.scrollWidth - scroller.clientWidth,
+                document.documentElement.scrollWidth - window.innerWidth,
+            ),
+        };
+    }, title);
+}
+
 async function main() {
     const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL });
     const context = await browser.newContext({ viewport: TARGET, deviceScaleFactor: 1.25, locale: 'ja-JP' });
@@ -112,6 +160,58 @@ async function main() {
         const m = await measure(page, url);
         const tallest = Math.max(0, ...m.plotHeights);
         record('T-L5', `${LARGE.width}x${LARGE.height} ${url}`, m.pageOverflow === 0 && tallest <= MAX_PLOT_HEIGHT, `グラフの高さ ${m.plotHeights.join('/')}`);
+    }
+
+    // T-L9：案件詳細、新規申請、案件編集は、見出し（h1）が上部のバーに1つだけあり、内容の中にない
+    await page.setViewportSize(TARGET);
+    await login(context, page, 'dept@example.com');
+    const approvedId = await findProjectId(page, 'approved');
+    const pendingId = await findProjectId(page, 'pending_dept');
+    const headingPages = [
+        ['dept@example.com', '案件詳細（承認済み）', `/projects/${approvedId}`],
+        ['dept@example.com', '案件詳細（承認待ち）', `/projects/${pendingId}`],
+    ];
+    await login(context, page, 'applicant@example.com');
+    const draftId = await findProjectId(page, 'draft', { editable: true });
+    const takeBackId = await findProjectId(page, 'pending_dept');
+    headingPages.push(
+        ['applicant@example.com', '新規申請', '/projects/create'],
+        ['applicant@example.com', '案件編集', `/projects/${draftId}/edit`],
+    );
+    let currentEmail = 'applicant@example.com';
+    for (const [email, label, url] of headingPages) {
+        if (email !== currentEmail) {
+            await login(context, page, email);
+            currentEmail = email;
+        }
+        const h = await countHeadings(page, url);
+        record('T-L9', `${email} ${label} ${url}`, h.inBar === 1 && h.inContent === 0 && h.total === 1, `見出し バー${h.inBar} 内容${h.inContent} 全体${h.total}`);
+    }
+
+    // T-L10：案件名が 80 文字でも、上部のバーの左側と右側が重ならず、補足が隠れず、横にはみ出さない
+    // 案件名は表示中のページ名を書き換える（データは変更しない）。右側にボタンが出る案件（申請者の下書き、承認待ち）も確かめる
+    const longTitle = `案件詳細：${'長い案件名の表示を確かめる'.repeat(7).slice(0, 80)}`;
+    const longTitlePages = [
+        ['dept@example.com', '承認済み', `/projects/${approvedId}`],
+        ['applicant@example.com', '下書き（編集ボタン）', `/projects/${draftId}`],
+        ['applicant@example.com', '承認待ち（取り戻しボタン）', `/projects/${takeBackId}`],
+    ];
+    for (const viewport of [TARGET, SMALL]) {
+        await page.setViewportSize(viewport);
+        for (const [email, label, url] of longTitlePages) {
+            if (email !== currentEmail) {
+                await login(context, page, email);
+                currentEmail = email;
+            }
+            const m = await measureLongTitle(page, url, longTitle);
+            const ok = m.gap >= 0 && m.asideOverflow <= 0 && m.subtitleHidden <= 0 && m.truncated && m.pageWidthOverflow <= 0;
+            record(
+                'T-L10',
+                `${viewport.width}x${viewport.height} ${label} ${url}`,
+                ok,
+                `間隔 ${m.gap} 補足の隠れ ${m.subtitleHidden} 右側のはみ出し ${m.asideOverflow} 省略 ${m.truncated ? 'あり' : 'なし'} 横 ${m.pageWidthOverflow}`,
+            );
+        }
     }
 
     await browser.close();

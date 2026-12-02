@@ -17,24 +17,48 @@ interface HeaderProps {
     aside?: ReactNode;
     /** 見出しをこのバーに表示するページ。パンくずの最後の項目を、ページ名として強調する */
     titleMode?: boolean;
+    /** ページ名が長いときに、ページ名を省略して、補足は省略しない（既定は、ページ名を省略せず、補足を省略する） */
+    truncateTitle?: boolean;
 }
 
-export default function Header({ breadcrumb, leftInset = false, title, subtitle, aside, titleMode = false }: HeaderProps) {
+export default function Header({
+    breadcrumb,
+    leftInset = false,
+    title,
+    subtitle,
+    aside,
+    titleMode = false,
+    truncateTitle = false,
+}: HeaderProps) {
     const unread = usePage<PageProps>().props.unreadNotificationCount ?? 0;
 
     return (
         <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b border-brand-border bg-white px-6">
             {/* 見出しを表示するページでは、幅が狭いときに右側の操作と重ならないように、はみ出した分を隠す */}
             <div className={cn('flex min-w-0 items-baseline gap-4', titleMode && 'overflow-hidden', leftInset && 'pl-12')}>
-                <Breadcrumb items={breadcrumb} titleLast={titleMode} />
+                <Breadcrumb items={breadcrumb} titleLast={titleMode} truncateLast={truncateTitle} />
                 {title && breadcrumb.length === 0 && (
                     <h1 className="shrink-0 text-base font-bold text-brand-dark">{title}</h1>
                 )}
                 {typeof subtitle === 'string' ? (
-                    <p className="truncate text-[13px] text-brand-muted">{subtitle}</p>
+                    <p
+                        className={cn(
+                            'text-[13px] text-brand-muted',
+                            truncateTitle ? 'shrink-0 whitespace-nowrap' : 'truncate',
+                        )}
+                    >
+                        {subtitle}
+                    </p>
                 ) : (
                     subtitle && (
-                        <div className="flex min-w-0 items-center gap-2 text-[13px] text-brand-muted">{subtitle}</div>
+                        <div
+                            className={cn(
+                                'flex items-center gap-2 text-[13px] text-brand-muted',
+                                truncateTitle ? 'shrink-0 whitespace-nowrap' : 'min-w-0',
+                            )}
+                        >
+                            {subtitle}
+                        </div>
                     )
                 )}
             </div>
