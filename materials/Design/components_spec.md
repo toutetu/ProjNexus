@@ -37,12 +37,15 @@ interface AuthenticatedLayoutProps {
   pageTitle?: string;             // パンくずがないページのページ名
   pageSubtitle?: ReactNode;       // ページ名に続けて表示する補足（対象、件数、集計期間など）
   headerAside?: ReactNode;        // 上部のバーの右側（アイコンの左）に表示する内容（最終更新、ページの主な操作など）
+  truncateTitle?: boolean;        // ページ名が長くなるページ（案件詳細）。ページ名を優先して表示する（入りきらない場合はパンくずの途中の項目を先に非表示にし、それでも入りきらない場合にページ名を省略記号で省略する）。補足は縮めない。compactHeader か fitScreen とあわせて指定する
   children: ReactNode;
 }
 ```
 **構成**: `<Sidebar />` + 右側に `<Header breadcrumb={...} />` + `<main>{children}</main>`
 
-**見出しの表示**: `fitScreen` または `compactHeader` のページは、内容の先頭に見出しを置かず、上部のバーのパンくずの最後の項目をページ名として強調し、続けて `pageSubtitle` を表示する。内容の上下の余白は 16px（それ以外のページは 24px）。`compactHeader` を使うページは、案件一覧、タスク一覧、通知一覧、プロフィール（2026-12。`budget-actuals/06-one-screen-layout.md` の10章）
+**見出しの表示**: `fitScreen` または `compactHeader` のページは、内容の先頭に見出しを置かず、上部のバーのパンくずの最後の項目をページ名として強調し、続けて `pageSubtitle` を表示する。内容の上下の余白は 16px（それ以外のページは 24px）。`compactHeader` を使うページは、案件一覧、タスク一覧、通知一覧、プロフィール、案件詳細、新規申請、案件編集（2026-12。`budget-actuals/06-one-screen-layout.md` の10章・11章）
+
+**長いページ名**: 通常は、上部のバーに入りきらない場合に補足を省略する。`truncateTitle` を指定したページ（案件詳細）は、パンくずの最後の項目（ページ名）を優先して表示する。表示の優先順位は、補足（ステータス、案件ID など）と右側のボタン ＞ ページ名 ＞ パンくずの途中の項目で、補足と右側のボタンは縮めない。ページ名が入りきらない場合は、パンくずの途中の項目を先頭から1項目ずつ非表示にし（項目の途中では切らず、続く区切りの記号も非表示にする）、途中の項目をすべて非表示にしても入りきらない場合に、ページ名を省略記号で省略して全文を `title` 属性に付ける。入りきるようになれば、非表示にした項目を再び表示する。`Header` の `truncateTitle`、`Breadcrumb` の `truncateLast` に引き渡す。`Breadcrumb` は非表示にする項目の数を状態として持ち、`remeasureKey`（測り直しの合図）が変わると測り直す。`Header` は、`truncateTitle` のとき、上部のバー・補足・右側の大きさの変化を `ResizeObserver` で監視して `remeasureKey` を更新する（2026-12。`budget-actuals/06-one-screen-layout.md` の11章、11.7）
 
 ### Sidebar
 **役割**: 3セクション構造の**ライト**ナビゲーション（白背景・右ボーダー `#DEE2E6`）。申請→開発→予算でセクション色が**深くなる**トーン（指示: `cursor_sidebar_redesign.md` / `design_system.md` §2）。
@@ -692,12 +695,12 @@ type ButtonSize = 'default' | 'sm' | 'lg' | 'icon';
 
 **利用例**:
 - `resources/js/Pages/Projects/Create.tsx`
-  - 上部「一覧に戻る」（`Button asChild variant="neutral"`）
+  - 上部のバーの右側「一覧に戻る」（`Button asChild variant="neutral" size="sm"`）
   - フッター/確認モーダル「キャンセル」（`variant="neutral"`）
   - 下書き保存（`variant="outline"`）
   - 申請する（`variant="default"`）
 - `resources/js/Pages/Projects/Edit.tsx`
-  - 上部「一覧に戻る」（`Button asChild variant="neutral"`）
+  - 上部のバーの右側「一覧に戻る」（`Button asChild variant="neutral" size="sm"`）
   - フッター/確認モーダル「キャンセル」（`variant="neutral"`）
   - 更新を保存（`variant="secondary"`）
   - 更新して申請（`variant="default"`）
@@ -1001,4 +1004,6 @@ shadcn/ui 経由で `sonner` を導入し、成功・エラー通知に使う。
 - 2026-05-08: S-02 ダッシュボードの実装部品（`KpiCard` / `DeptProgressChart` / `BudgetTrendChart` / `BudgetAlertTable`）を追加。サイドバー「予算管理」に `ダッシュボード` 導線を追加。
 - 2026-05-08: 課題1の予算実績更新で `project_budget_histories` を記録し、S-04 の履歴タブへ「予算実績を更新」イベントとして表示する仕様を追記。
 - 2026-09-14: ゲスト向け「このアプリについて」を単一の縦スクロールページへ変更し、`AboutPage` の構成・認証別 CTA・ManualIndex との切り替え・アクセシビリティ方針を追記。
+- 2026-12-02: 案件詳細・新規申請・案件編集の見出しを上部のバーに移したことに合わせて、`AuthenticatedLayout` に `truncateTitle` を追記し、`compactHeader` を使うページと `Button` の利用例（「一覧に戻る」の位置）を更新。
+- 2026-12-02: 案件詳細の上部のバーで案件名を優先して表示する変更に合わせて、`truncateTitle` の説明と「長いページ名」（パンくずの途中の項目を先に非表示にする動作、`Breadcrumb` の `remeasureKey`、`Header` の監視）を更新。
 /**更新完了**/

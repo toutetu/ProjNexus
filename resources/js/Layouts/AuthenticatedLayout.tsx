@@ -29,6 +29,11 @@ interface AuthenticatedLayoutProps {
     pageSubtitle?: ReactNode;
     /** 上部のバーの右側（アイコンの左）に表示する内容（最終更新、ページの主な操作など） */
     headerAside?: ReactNode;
+    /**
+     * ページ名が長くなるページ（案件詳細）。上部のバーに入りきらないときに、ページ名を省略記号で省略し、
+     * 補足（ステータス、案件ID など）は省略しない。`compactHeader` か `fitScreen` とあわせて指定する。
+     */
+    truncateTitle?: boolean;
 }
 
 export default function AuthenticatedLayout({
@@ -40,6 +45,7 @@ export default function AuthenticatedLayout({
     pageTitle,
     pageSubtitle,
     headerAside,
+    truncateTitle = false,
     children,
 }: PropsWithChildren<AuthenticatedLayoutProps>) {
     const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -73,6 +79,7 @@ export default function AuthenticatedLayout({
                     subtitle={pageSubtitle}
                     aside={headerAside}
                     titleMode={fitScreen || compactHeader}
+                    truncateTitle={truncateTitle}
                 />
                 {!sidebarOpen && (
                     <div className="group absolute left-3 top-3 z-20">

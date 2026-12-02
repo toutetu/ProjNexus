@@ -140,6 +140,16 @@ export default function ProjectsEdit({ departments, project, canDeleteDraft = fa
     return (
         <AuthenticatedLayout
             activeKey="projects-approval"
+            compactHeader
+            pageSubtitle="新規申請と同じ入力項目で内容を更新し、そのまま申請できます"
+            headerAside={
+                <Button asChild variant="neutral" size="sm" className="gap-1.5">
+                    <Link href={route('projects.index', { tab: 'approval' })}>
+                        <ArrowLeft className="h-4 w-4" />
+                        一覧に戻る
+                    </Link>
+                </Button>
+            }
             breadcrumb={[
                 { label: '申請・承認', icon: FileCheck2 },
                 {
@@ -152,25 +162,6 @@ export default function ProjectsEdit({ departments, project, canDeleteDraft = fa
             <Head title="案件編集" />
 
             <div className="mx-auto max-w-3xl space-y-6">
-                <section className="flex items-start justify-between gap-4">
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <h1 className="text-2xl font-bold tracking-tight text-brand-dark">
-                                案件編集
-                            </h1>
-                            <Infotip ariaLabel="案件編集の説明" align="left">
-                                新規申請と同じ入力項目で内容を更新し、そのまま申請できます
-                            </Infotip>
-                        </div>
-                    </div>
-                    <Button asChild variant="neutral" className="mt-1 gap-1.5 text-sm">
-                        <Link href={route('projects.index', { tab: 'approval' })}>
-                            <ArrowLeft className="h-4 w-4" />
-                            一覧に戻る
-                        </Link>
-                    </Button>
-                </section>
-
                 <section>
                     <ApprovalStepperFull
                         status="draft"
