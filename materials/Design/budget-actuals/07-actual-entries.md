@@ -407,11 +407,11 @@ flowchart LR
 
 | # | 観点 |
 |---|---|
-| T-L9 | 目標の表示領域（1536×695）で、3つのロールの予算タブが縦にスクロールしない（`PRJ-SEED-0011` と、明細の多い案件）|
-| T-L10 | 目標の表示領域で、登録のダイアログの中がスクロールしない |
-| T-L11 | 明細が多く表に収まらない場合は、表の枠の中だけがスクロールする |
+| T-L12 | 目標の表示領域（1536×695）で、3つのロールの予算タブが縦にスクロールしない（`PRJ-SEED-0011` と、明細の多い案件）|
+| T-L13 | 目標の表示領域で、登録のダイアログの中がスクロールしない |
+| T-L14 | 明細が多く表に収まらない場合は、表の枠の中だけがスクロールする |
 
-- T-L9 は `check:one-screen` に追加する。
+- T-L12 と T-L13 は `check:one-screen` に追加する。番号は、[06](06-one-screen-layout.md) の T-L1〜T-L11 に続ける。
 - 3つのロールで、登録、取消、絞り込み、権限のない場合の表示を、画面で確認する。
 
 ## 10. 変更するファイル（予定）
@@ -430,7 +430,7 @@ flowchart LR
 | 画面 | 7.4 の表のとおり | |
 | シーダー | `database/seeders/Demo/DemoBudgetActuals.php` | 8章 |
 | テスト | `BudgetActualServiceTest.php`、`BudgetActualEntryTest.php`（新規）、`DemoDataSeederTest.php` | 9.1 |
-| スクリプト | `materials/manual/capture/check-one-screen.mjs`、`capture-manual-screens.mjs` | T-L9、画像の撮り直し |
+| スクリプト | `materials/manual/capture/check-one-screen.mjs`、`capture-manual-screens.mjs` | T-L12、T-L13、画像の撮り直し |
 | 資料 | 11章 | |
 
 ## 11. 資料の更新
@@ -463,7 +463,7 @@ flowchart LR
 
 | 作業 | 重なるファイル | 対応 |
 |---|---|---|
-| 案件詳細などの見出しを上部のバーに移す変更（ブランチ `feat/detail-header-bar`、未取り込み）| `Pages/Projects/Show.tsx`、`Pages/Projects/BudgetInput.tsx`（削除）、`check-one-screen.mjs`、`06-one-screen-layout.md`、`budget-actuals/README.md`、利用マニュアル | 先に取り込まれた側に、もう一方を付け直す。予算タブの内容を別の部品に分けるため、`Show.tsx` で重なるのは予算タブの数十行に限られる。予算タブの高さ（T-L9）は、見出しの変更が入った状態で確認する |
+| 案件詳細などの見出しを上部のバーに移す変更（ブランチ `feat/detail-header-bar`。この設計の実装より先に `main` に取り込まれた）| `Pages/Projects/Show.tsx`、`Pages/Projects/BudgetInput.tsx`（削除）、`check-one-screen.mjs`、`06-one-screen-layout.md`、`budget-actuals/README.md`、利用マニュアル | 先に取り込まれた側に、もう一方を付け直す。予算タブの内容を別の部品に分けるため、`Show.tsx` で重なるのは予算タブの数十行に限られる。予算タブの高さ（T-L12）は、見出しの変更が入った状態で確認する |
 
 ## 14. 実装時の確認事項
 

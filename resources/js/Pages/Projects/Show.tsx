@@ -643,13 +643,14 @@ export default function ProjectsShow({
         project.status === 'rejected' || !!project.rejectedAt || !!project.rejectedComment;
     /** 未承認フローでは申請・履歴のみ。開発・予算タブは承認済み案件のみ表示 */
     const showDevBudgetTabs = project.status === 'approved';
-    const pageTitle = project.status === 'approved' ? project.title : '承認画面';
     const displayProjectCode =
         project.projectCode ?? `PRJ-${String(project.id).padStart(4, '0')}`;
-    const pageDescription =
-        project.status === 'approved'
-            ? null
-            : '申請内容を確認し、承認または却下を行います';
+    /** 部門承認を経ずに本部へ進んだ案件（部門管理者の申請）に付けるバッジ */
+    const showHqDirectBadge =
+        project.applicantSubmitsToHqDirect &&
+        (project.status === 'pending_hq' ||
+            project.status === 'approved' ||
+            (project.status === 'rejected' && project.rejectedAt === 'hq'));
     const historyEvents = useMemo<HistoryEvent[]>(() => {
         const submittedEvent: HistoryEvent = {
             id: 'project-submitted',
@@ -820,52 +821,29 @@ export default function ProjectsShow({
     return (
         <AuthenticatedLayout
             activeKey={activeSidebarKey}
-            breadcrumb={[
-                { label: listCrumb.sectionLabel, icon: listCrumb.sectionIcon },
-                {
-                    label: PROJECT_LIST_PAGE_TITLE[listCrumb.tab],
-                    href: route('projects.index', { tab: listCrumb.tab }),
-                    icon: FolderSearch,
-                },
-                { label: `案件詳細：${project.title}` },
-            ]}
-        >
-            <Head title={pageTitle} />
-
-            <div className="space-y-6">
-                <section className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                        <h1 className="flex flex-wrap items-center gap-x-3 gap-y-2 text-2xl font-bold tracking-tight text-brand-dark">
-                            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                {pageTitle}
-                                <StatusPill status={project.status} size="sm" />
-                                {project.applicantSubmitsToHqDirect &&
-                                    (project.status === 'pending_hq' ||
-                                        project.status === 'approved' ||
-                                        (project.status === 'rejected' &&
-                                            project.rejectedAt === 'hq')) && (
-                                        <span className="rounded-full bg-[#E0F2FE] px-2 py-0.5 text-[10px] font-semibold text-[#0369A1]">
-                                            本部直行
-                                        </span>
-                                    )}
-                            </span>
-                            <span className="text-sm font-normal">
-                                <span className="text-brand-muted">案件ID</span>{' '}
-                                <span className="font-mono font-medium tabular-nums text-brand-dark">
-                                    {displayProjectCode}
-                                </span>
-                                {project.revision > 1 && (
-                                    <span className="text-brand-dark">
-                                        {' '}
-                                        / 改訂{project.revision}回目
-                                    </span>
-                                )}
-                            </span>
-                        </h1>
-                        {pageDescription && (
-                            <p className="mt-2 text-sm text-brand-muted">{pageDescription}</p>
+            compactHeader
+            truncateTitle
+            pageSubtitle={
+                <>
+                    <StatusPill status={project.status} size="sm" />
+                    {showHqDirectBadge && (
+                        <span className="rounded-full bg-[#E0F2FE] px-2 py-0.5 text-[10px] font-semibold text-[#0369A1]">
+                            本部直行
+                        </span>
+                    )}
+                    <span>
+                        案件ID{' '}
+                        <span className="font-mono font-medium tabular-nums text-brand-dark">
+                            {displayProjectCode}
+                        </span>
+                        {project.revision > 1 && (
+                            <span className="text-brand-dark"> / 改訂{project.revision}回目</span>
                         )}
-                    </div>
+                    </span>
+                </>
+            }
+            headerAside={
+                canTakeBack || canEdit ? (
                     <div className="flex items-center gap-2">
                         {canTakeBack && (
                             <Button
@@ -887,8 +865,21 @@ export default function ProjectsShow({
                             </Button>
                         )}
                     </div>
-                </section>
+                ) : undefined
+            }
+            breadcrumb={[
+                { label: listCrumb.sectionLabel, icon: listCrumb.sectionIcon },
+                {
+                    label: PROJECT_LIST_PAGE_TITLE[listCrumb.tab],
+                    href: route('projects.index', { tab: listCrumb.tab }),
+                    icon: FolderSearch,
+                },
+                { label: `案件詳細：${project.title}` },
+            ]}
+        >
+            <Head title={project.title} />
 
+            <div className="space-y-6">
                 <section className="overflow-hidden rounded-lg border border-brand-border bg-white shadow-sm">
                     <ProjectDetailTabBar
                         activeTab={activeTab}

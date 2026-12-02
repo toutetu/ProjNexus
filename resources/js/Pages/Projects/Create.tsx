@@ -105,6 +105,16 @@ export default function ProjectsCreate({
     return (
         <AuthenticatedLayout
             activeKey="new"
+            compactHeader
+            pageSubtitle="開発案件を起案し、部門管理者・本部管理者の承認を受けます"
+            headerAside={
+                <Button asChild variant="neutral" size="sm" className="gap-1.5">
+                    <Link href={route('projects.index', { tab: 'approval' })}>
+                        <ArrowLeft className="h-4 w-4" />
+                        一覧に戻る
+                    </Link>
+                </Button>
+            }
             breadcrumb={[
                 { label: '申請・承認', icon: FileCheck2 },
                 { label: '新規申請', icon: FolderPlus },
@@ -113,25 +123,6 @@ export default function ProjectsCreate({
             <Head title="新規申請" />
 
             <div className="mx-auto max-w-3xl space-y-6">
-                <section className="flex items-start justify-between gap-4">
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <h1 className="text-2xl font-bold tracking-tight text-brand-dark">
-                                新規案件申請
-                            </h1>
-                            <Infotip ariaLabel="新規申請の説明" align="left">
-                                開発案件を起案し、部門管理者・本部管理者の承認を受けます
-                            </Infotip>
-                        </div>
-                    </div>
-                    <Button asChild variant="neutral" className="mt-1 gap-1.5 text-sm">
-                        <Link href={route('projects.index', { tab: 'approval' })}>
-                            <ArrowLeft className="h-4 w-4" />
-                            一覧に戻る
-                        </Link>
-                    </Button>
-                </section>
-
                 <section>
                     <ApprovalStepperFull
                         status="draft"

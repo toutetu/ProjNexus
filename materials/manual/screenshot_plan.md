@@ -25,7 +25,7 @@
 | 09 | projects_dev.png | 案件一覧 開発タブ |
 | 10 | projects_budget.png | 案件一覧 予算タブ |
 | 11 | notifications.png | 通知一覧 |
-| 12 | dept_manager_approve_screen.png | 部門承認画面 |
+| 12 | dept_manager_approve_screen.png | 部門承認待ちの案件詳細（部門管理者） |
 | 13 | hq_manager_projects_index.png | 本部管理者の案件一覧 |
 | 14 | hq_manager_budget_overview.png | 本部管理者の予算タブ |
 
@@ -68,9 +68,9 @@
 |---|---|---|---|---|---|---|
 | 28 | sidebar_dept_manager.png | 左サイドバー全体 | dept | `/projects?tab=approval` | サイドバー＋「承認待ち」リンク強調 | 詳細版 §3.2・§5.1 |
 | 29 | projects_approval_pending_dept.png | 部門承認待ちフィルタ | dept | `/projects?tab=approval&filter=pending` | 承認待ちプリセットの一覧（ヘッダーの補足の後ろに「承認待ち」バッジ） | 詳細版 §5.1 |
-| 30 | take_back_button.png | 取り戻しボタン | applicant | 自分が出した部門承認待ち案件の `/projects/{id}` | 詳細画面右上「取り戻して下書きに戻す」ボタン周辺をズーム | 詳細版 §4.3 |
+| 30 | take_back_button.png | 取り戻しボタン | applicant | 自分が出した部門承認待ち案件の `/projects/{id}` | 詳細画面のヘッダー右側（通知ベルの左）の「取り戻して下書きに戻す」ボタン周辺をズーム | 詳細版 §4.3 |
 | 31 | hq_direct_badge.png | 「本部直行」バッジ | dept | `/projects/{hqDirectId}` | 本部直行バッジが見える案件詳細（シードでは `PRJ-SEED-0007` 相当） | 詳細版 §5.3 |
-| 32 | resubmission_chain.png | 再申請チェイン表示 | applicant | 再申請後の新案件詳細 `/projects/{newId}` | 詳細画面上部「改訂2回目・再申請チェイン: 元案件 #N」のリンクを含む領域 | 詳細版 §4.4 |
+| 32 | resubmission_chain.png | 再申請チェイン表示 | applicant | 再申請後の新案件詳細 `/projects/{newId}` | ヘッダーの補足「改訂2回目」と、申請タブ上部の「再申請チェイン: 元案件 #N」のリンクを含む領域 | 詳細版 §4.4 |
 | 33 | projects_show_pending_dept.png | 案件詳細（部門承認待ち） | applicant | 自分が出した部門承認待ち案件の `/projects/{id}` | 承認ステッパーで「部門承認」が現在ステップで青く強調された状態 | 詳細版 §2.2 |
 | 34 | projects_show_pending_hq.png | 案件詳細（本部承認待ち） | applicant | 部門承認後の案件 | 承認ステッパー「本部承認」が現在ステップ | 詳細版 §2.2 |
 | 35 | initial_task_auto_created.png | 自動生成タスク | hq | 本部承認直後の案件 `/projects/{id}?detailTab=tasks`（撮影スクリプトは `PRJ-SEED-0006` を承認後に hq で開く） | タスクタブに「実装計画作成」が自動で並んでいる状態 | 詳細版 §6.2 |
