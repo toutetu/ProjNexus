@@ -5,7 +5,8 @@
     "scripts": {
         "build": "tsc && vite build",
         "dev": "vite",
-        "capture:manual": "node materials/manual/capture/capture-manual-screens.mjs"
+        "capture:manual": "node materials/manual/capture/capture-manual-screens.mjs",
+        "check:one-screen": "node materials/manual/capture/check-one-screen.mjs"
     },
     "devDependencies": {
         "@headlessui/react": "^2.0.0",

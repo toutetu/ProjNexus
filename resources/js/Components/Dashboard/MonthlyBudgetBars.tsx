@@ -8,7 +8,8 @@ import {
     YAxis,
 } from 'recharts';
 
-import { BUDGET_COLORS, formatManYen } from './budgetChartStyle';
+import ChartArea from './ChartArea';
+import { BUDGET_COLORS, formatManYen, monthTickStep } from './budgetChartStyle';
 
 export interface MonthlyBarItem {
     month: string;
@@ -20,13 +21,15 @@ interface MonthlyBudgetBarsProps {
     data: MonthlyBarItem[];
     formatMonth: (month: string | undefined) => string;
     heightClass?: string;
+    /** 親の残りの高さいっぱいに広げる（1画面に収めるページ） */
+    fill?: boolean;
 }
 
 /**
  * 月ごとの承認額と実績の棒グラフ。
  * 承認額と実績は対象の案件が異なるため（その月に承認された案件と、その月に計上された実績）、予算超過の強調はしない。
  */
-export default function MonthlyBudgetBars({ data, formatMonth, heightClass = 'h-[300px]' }: MonthlyBudgetBarsProps) {
+export default function MonthlyBudgetBars({ data, formatMonth, heightClass = 'h-[300px]', fill = false }: MonthlyBudgetBarsProps) {
     return (
         <>
             <div className="mb-2 flex flex-wrap gap-3 text-xs text-brand-muted">
@@ -39,13 +42,13 @@ export default function MonthlyBudgetBars({ data, formatMonth, heightClass = 'h-
                     当月の実績
                 </span>
             </div>
-            <div className={heightClass}>
+            <ChartArea fill={fill} heightClass={heightClass}>
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data} barGap={4}>
                         <CartesianGrid stroke="#DEE2E6" strokeDasharray="3 3" vertical={false} />
                         <XAxis
                             dataKey="month"
-                            interval={0}
+                            interval={monthTickStep(data.length) - 1}
                             tickFormatter={(month: string) => formatMonth(month)}
                             tick={{ fill: '#6C757D', fontSize: 11 }}
                         />
@@ -73,7 +76,7 @@ export default function MonthlyBudgetBars({ data, formatMonth, heightClass = 'h-
                         <Bar dataKey="actualInMonth" fill={BUDGET_COLORS.actual} radius={[4, 4, 0, 0]} maxBarSize={24} />
                     </BarChart>
                 </ResponsiveContainer>
-            </div>
+            </ChartArea>
         </>
     );
 }

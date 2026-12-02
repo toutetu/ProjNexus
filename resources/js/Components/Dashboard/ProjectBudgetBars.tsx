@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 
 import BudgetTooltipContent from './BudgetTooltipContent';
+import ChartArea from './ChartArea';
 import { DeptBudgetLegend } from './DeptBudgetBars';
 import { BUDGET_COLORS, formatManYen } from './budgetChartStyle';
 
@@ -31,20 +32,27 @@ const NO_BREAK_SPACE = String.fromCharCode(0xa0);
 const shorten = (title: string): string =>
     (title.length > TITLE_MAX_LENGTH ? `${title.slice(0, TITLE_MAX_LENGTH)}…` : title).replace(/ /g, NO_BREAK_SPACE);
 
+interface ProjectBudgetBarsProps {
+    data: ProjectBudgetBarItem[];
+    /** 親の残りの高さいっぱいに広げる（1画面に収めるページ）。案件が少ないときは、棒の間隔が開きすぎない高さで止める */
+    fill?: boolean;
+}
+
 /** 案件別の予算と実績の横棒グラフ。予算額の大きい順に最大15件 */
-export default function ProjectBudgetBars({ data }: { data: ProjectBudgetBarItem[] }) {
+export default function ProjectBudgetBars({ data, fill = false }: ProjectBudgetBarsProps) {
     const items = [...data].sort((a, b) => b.budget - a.budget || a.id - b.id).slice(0, PROJECT_BAR_LIMIT);
     const height = Math.max(160, items.length * 36 + 40);
+    const maxFillHeight = Math.max(220, items.length * 48 + 40);
 
     return (
         <>
             <DeptBudgetLegend />
             {data.length > PROJECT_BAR_LIMIT && (
                 <p className="mb-2 text-xs text-brand-muted">
-                    予算額の大きい順に {PROJECT_BAR_LIMIT} 件を表示（全 {data.length} 件は下の表を参照）
+                    予算額の大きい順に {PROJECT_BAR_LIMIT} 件を表示（全 {data.length} 件は表を参照）
                 </p>
             )}
-            <div style={{ height }}>
+            <ChartArea fill={fill} heightClass="" style={fill ? { maxHeight: maxFillHeight } : { height }}>
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={items} layout="vertical" barGap={2} margin={{ left: 8, right: 16 }}>
                         <CartesianGrid stroke="#DEE2E6" strokeDasharray="3 3" horizontal={false} />
@@ -81,7 +89,7 @@ export default function ProjectBudgetBars({ data }: { data: ProjectBudgetBarItem
                         </Bar>
                     </BarChart>
                 </ResponsiveContainer>
-            </div>
+            </ChartArea>
         </>
     );
 }

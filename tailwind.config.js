@@ -13,6 +13,11 @@ export default {
 
     theme: {
         extend: {
+            screens: {
+                // 1画面に収めるレイアウト（ダッシュボードと分析ページ）を使う表示領域。
+                // これより小さい場合は、高さを合わせずに、ページを縦にスクロールする
+                fit: { raw: '(min-width: 1024px) and (min-height: 660px)' },
+            },
             fontFamily: {
                 sans: [
                     '"Noto Sans JP"',

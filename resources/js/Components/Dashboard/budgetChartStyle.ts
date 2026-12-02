@@ -40,4 +40,10 @@ export const monthTickFormatter = (months: string[]) => {
 };
 
 /** 「2026/04」を URL の形「2026-04」にする */
+/** 横軸に表示する月の数の上限。これより多いときは、目盛りを間引く */
+export const MAX_MONTH_TICKS = 13;
+
+/** 月の数に応じた目盛りの間隔（1 なら毎月、3 なら3か月ごと） */
+export const monthTickStep = (count: number): number => Math.max(1, Math.ceil(count / MAX_MONTH_TICKS));
+
 export const toMonthParam = (month: string): string => month.replace('/', '-');

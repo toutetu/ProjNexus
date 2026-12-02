@@ -1,24 +1,39 @@
 import { Link, usePage } from '@inertiajs/react';
 import { Bell, BookOpen, LogOut } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import Breadcrumb from '@/Components/Layout/Breadcrumb';
+import { cn } from '@/lib/utils';
 import type { BreadcrumbItem, PageProps } from '@/types';
 
 interface HeaderProps {
     breadcrumb: BreadcrumbItem[];
     leftInset?: boolean;
+    /** ページ名（パンくずがないページで表示する） */
+    title?: string;
+    /** ページ名に続けて表示する補足（対象、集計期間など） */
+    subtitle?: string;
+    /** 右側のアイコンの左に表示する内容（最終更新など） */
+    aside?: ReactNode;
+    /** 見出しをこのバーに表示するページ。パンくずの最後の項目を、ページ名として強調する */
+    titleMode?: boolean;
 }
 
-export default function Header({ breadcrumb, leftInset = false }: HeaderProps) {
+export default function Header({ breadcrumb, leftInset = false, title, subtitle, aside, titleMode = false }: HeaderProps) {
     const unread = usePage<PageProps>().props.unreadNotificationCount ?? 0;
 
     return (
-        <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-brand-border bg-white px-6">
-            <div className={leftInset ? 'pl-12' : ''}>
-                <Breadcrumb items={breadcrumb} />
+        <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b border-brand-border bg-white px-6">
+            <div className={cn('flex min-w-0 items-baseline gap-4', leftInset && 'pl-12')}>
+                <Breadcrumb items={breadcrumb} titleLast={titleMode} />
+                {title && breadcrumb.length === 0 && (
+                    <h1 className="shrink-0 text-base font-bold text-brand-dark">{title}</h1>
+                )}
+                {subtitle && <p className="truncate text-[13px] text-brand-muted">{subtitle}</p>}
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex shrink-0 items-center gap-3">
+                {aside && <div className="whitespace-nowrap text-xs text-brand-muted">{aside}</div>}
                 <div className="group relative">
                     <a
                         href={route('manual.show')}

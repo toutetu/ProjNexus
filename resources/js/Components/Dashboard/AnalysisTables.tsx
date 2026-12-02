@@ -29,8 +29,20 @@ export interface ProjectAnalysisRow {
     rate: number;
 }
 
-const TH = 'px-3 py-2 font-medium';
-const TD_NUM = 'px-3 py-2.5 text-right font-mono';
+// 1画面に収めるため、行を詰める（1行 約29px）。折り返さない
+export const ANALYSIS_TH = 'whitespace-nowrap px-2 py-1 font-medium shadow-[inset_0_-1px_0_#DEE2E6]';
+export const ANALYSIS_TD = 'whitespace-nowrap px-2 py-1';
+export const ANALYSIS_TD_NUM = 'whitespace-nowrap px-2 py-1 text-right font-mono';
+/** 表を囲む領域。高さを合わせる表示では、この領域の中だけを縦にスクロールする */
+export const ANALYSIS_TABLE_WRAP = 'overflow-x-auto fit:min-h-0 fit:flex-1 fit:overflow-auto';
+export const ANALYSIS_TABLE = 'w-full text-[13px] leading-5';
+/** 見出しの行。縦にスクロールしても表示したままにする */
+export const ANALYSIS_THEAD = 'sticky top-0 z-[1] bg-white';
+export const ANALYSIS_THEAD_ROW = 'text-left text-xs text-brand-muted';
+
+const TH = ANALYSIS_TH;
+const TD = ANALYSIS_TD;
+const TD_NUM = ANALYSIS_TD_NUM;
 
 const rateClass = (rate: number): string =>
     rate > 100 ? 'font-semibold text-brand-red' : rate >= 70 ? 'text-amber-700' : 'text-brand-dark';
@@ -48,10 +60,10 @@ export function DepartmentTable({
     onSelect: (row: DepartmentAnalysisRow) => void;
 }) {
     return (
-        <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-                <thead>
-                    <tr className="border-b border-brand-border text-left text-xs text-brand-muted">
+        <div className={ANALYSIS_TABLE_WRAP}>
+            <table className={ANALYSIS_TABLE}>
+                <thead className={ANALYSIS_THEAD}>
+                    <tr className={ANALYSIS_THEAD_ROW}>
                         <th className={TH}>部門</th>
                         <th className={cn(TH, 'text-right')}>案件数</th>
                         <th className={cn(TH, 'text-right')}>予算</th>
@@ -71,7 +83,7 @@ export function DepartmentTable({
                             onClick={row.drillable ? () => onSelect(row) : undefined}
                             className={cn(row.drillable && 'cursor-pointer transition-colors hover:bg-brand-bg/60')}
                         >
-                            <td className="px-3 py-2.5 font-medium text-brand-dark">
+                            <td className={cn(TD, 'font-medium text-brand-dark')}>
                                 {row.name}
                                 {row.isOwn && (
                                     <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-brand-blue">
@@ -85,7 +97,7 @@ export function DepartmentTable({
                             <td className={cn(TD_NUM, diffClass(row.actual - row.budget))}>{formatSignedYen(row.actual - row.budget)}</td>
                             <td className={cn(TD_NUM, rateClass(row.rate))}>{formatRate(row.rate)}</td>
                             <td className={TD_NUM}>{row.alertCount}</td>
-                            <td className="px-3 py-2.5 text-right">
+                            <td className={cn(TD, 'text-right')}>
                                 {row.drillable && (
                                     <button
                                         type="button"
@@ -104,7 +116,7 @@ export function DepartmentTable({
                 </tbody>
                 <tfoot>
                     <tr className="border-t-2 border-brand-border font-semibold">
-                        <td className="px-3 py-2.5 text-brand-dark">合計</td>
+                        <td className={cn(TD, 'text-brand-dark')}>合計</td>
                         <td className={TD_NUM}>{summary.count}</td>
                         <td className={TD_NUM}>{formatYen(summary.budget)}</td>
                         <td className={TD_NUM}>{formatYen(summary.actual)}</td>
@@ -124,10 +136,10 @@ export function ProjectTable({ rows }: { rows: ProjectAnalysisRow[] }) {
     const detailHref = (id: number) => route('projects.show', { project: id, detailTab: 'budget' });
 
     return (
-        <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-                <thead>
-                    <tr className="border-b border-brand-border text-left text-xs text-brand-muted">
+        <div className={ANALYSIS_TABLE_WRAP}>
+            <table className={ANALYSIS_TABLE}>
+                <thead className={ANALYSIS_THEAD}>
+                    <tr className={ANALYSIS_THEAD_ROW}>
                         <th className={TH}>案件名</th>
                         <th className={TH}>承認日</th>
                         <th className={TH}>状況</th>
@@ -147,13 +159,13 @@ export function ProjectTable({ rows }: { rows: ProjectAnalysisRow[] }) {
                             }}
                             className="cursor-pointer transition-colors hover:bg-brand-bg/60"
                         >
-                            <td className="px-3 py-2.5 font-medium text-brand-dark">
+                            <td className="w-full max-w-0 truncate px-2 py-1 font-medium text-brand-dark" title={row.title}>
                                 <Link href={detailHref(row.id)} className="hover:text-brand-blue hover:underline">
                                     {row.title}
                                 </Link>
                             </td>
-                            <td className="px-3 py-2.5 font-mono text-brand-muted">{row.approvedOn.replaceAll('-', '/')}</td>
-                            <td className="px-3 py-2.5">
+                            <td className={cn(TD, 'font-mono text-brand-muted')}>{row.approvedOn.replaceAll('-', '/')}</td>
+                            <td className={TD}>
                                 <span
                                     className={cn(
                                         'inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold',
