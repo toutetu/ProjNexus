@@ -88,7 +88,7 @@
 
 | 対象 | 内容 |
 |------|------|
-| **`materials/Design/system_spec.md` §7** | **予算実績入力**の表は部門管理者を **同部門かつ承認済みで可** とし、`BudgetController::canUpdateBudget`・本表 B-02・`screen_flow.md` §3（S-11）と一致させる。 |
+| **`materials/Design/system_spec.md` §7** | **予算実績入力**の表は部門管理者を **同部門かつ承認済みで可** とし、`ProjectPolicy::updateBudget`（2026-12-02 に `BudgetController::canUpdateBudget` から移した）・本表 B-02・`screen_flow.md` §3（S-11）と一致させる。 |
 | **`materials/Design/system_spec.md` §7・`screen_flow.md` §3** | **案件一覧（申請）**の applicant 行は `applicant_id = self` **または** `primary_assignee_id = self`（下書き行は申請者のみ）。実装の `Project::scopeVisibleTo` と一致。 |
 | **`screen_flow.md` §3（S-10）・本表** | **部門管理者**のタスク CRUD は実装どおり。**本部管理者**は **タスク閲覧のみ** に統一する方針（T-01〜T-06 の本部列）。実装完了までコードと表が食い違う場合がある。 |
 | **`ProjectPolicy::view` と `visibleTo`** | 申請者ロールで **同部門の承認済み案件**は、`applicant_id` / `primary_assignee_id` に無関係でも **詳細表示は Policy 上可**。一方 **一覧**は `visibleTo` で主に起票・主担当に限定されるため、**一覧に出ないが URL 直指定で詳細を開ける**ケースがある。L-01／L-02 の脚注はこの差を含意する。 |

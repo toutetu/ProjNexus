@@ -15,7 +15,7 @@
 
 - 申請・承認フロー（申請 → 部門承認 → 本部承認）
 - 承認済案件のタスク管理（**Backlog 風・4値運用**：未着手 / 進行中 / 確認待ち / 完了）
-- 案件単位の予算・実績管理（実績は明細 `budget_actuals` に積み上げ、`projects.actual_amount` は合計。入力画面は累計額の入力）
+- 案件単位の予算・実績管理（実績は明細 `budget_actuals` に1件ずつ登録し、`projects.actual_amount` は合計）
 - ロール別データアクセス制御
 - アプリ内通知
 - 承認ステッパー UI（課題2 扱いだが低コストのため実装）
@@ -28,11 +28,11 @@
 - **S-02 ダッシュボード**（`/dashboard`。Recharts で KPI / 部門別の予算と実績 / 月次の予算と実績（累計）/ 予算70%超案件。上段のグラフと KPI から詳細の画面に移る）
 - **S-02a 部門別分析**（`/dashboard/departments`）と **S-02b 月次分析**（`/dashboard/trend`）。集計期間・部署・状況などの条件を変えて予算と実績を検討する（設計は `materials/Design/budget-actuals/05-analysis-pages.md`）
 - タスク詳細画面（S-09、編集は S-10 モーダルで代替）
+- **支出明細の管理**（2026-12-02）。案件詳細の予算タブで、支出額・計上日・費目・摘要を1件ずつ登録し、明細の一覧と費目別の内訳を表示する。訂正は取消（反対の金額の明細の追加）で行う。累計額の入力は廃止した（設計は `materials/Design/budget-actuals/07-actual-entries.md`）
 
 ### 実装しない（課題2・後回し）
 
 
-- 支出明細の入力画面（費目・用途を1件ずつ入力する。実績明細 `budget_actuals` の土台は 2026-12 に実装済み）
 - 予算アラート通知（86% / 100% 閾値超過で通知）
 - 外部ツール連携
 - 本部ロールへアカウント追加機能
@@ -92,6 +92,8 @@
 | 月次分析 S-02b | `/dashboard/trend`。条件: `department`（`all` または部門の ID）, `period`（`last6` / `last12` / `fiscal` / `custom`）, `from`・`to`, `mode`（`cumulative` / `monthly`）, `state` |
 | 案件一覧（運用上のよく使う起点） | `/projects?tab=approval`（ナビ「申請・承認」等。Breeze ログイン直後の既定は `/dashboard`） |
 | 下書き案件の削除 | `DELETE /projects/{id}`（Inertia）。**下書き**かつ**申請者本人**かつ**子案件なし**のみ可（`ProjectPolicy::delete`・編集画面の確認ダイアログ） |
+| 実績の登録（S-11） | `/projects/{id}?detailTab=budget&budgetInput=1` で登録のダイアログを開く。`/projects/{id}/budget-input`（`projects.budget-input`）は同じ画面へリダイレクトする |
+| 実績明細の登録・取消 | `POST /projects/{id}/budget-actuals`（`projects.budget-actuals.store`）、`POST /projects/{id}/budget-actuals/{budgetActual}/reverse`（`projects.budget-actuals.reverse`。別の案件の明細は 404）。どちらも `ProjectPolicy::updateBudget` で判定し、予算タブへ戻る。累計額の入力（`PUT /projects/{id}/budget`）は 2026-12-02 に廃止 |
 
 ### 4.1 タイムゾーン（表示）
 
@@ -135,7 +137,7 @@
 | task_comments | タスクコメント |
 | task_histories | 変更履歴（`TaskHistoryService` が自動記録） |
 | project_budget_histories | `actual_amount` 更新の before/after・更新者・日時 |
-| budget_actuals | 実績明細（計上日・発生元・外部ID）。`projects.actual_amount` は明細の合計 |
+| budget_actuals | 実績明細（計上日・費目・摘要・発生元・外部ID・取消元）。`projects.actual_amount` は明細の合計 |
 | notifications | アプリ内通知 |
 
 ### 将来追加テーブル（計画）
@@ -156,7 +158,8 @@
 - **却下 → 再申請**: 新規 `projects` 行。`parent_project_id` で連鎖、`revision` で回数
 - **部門管理者が申請者**: 部門承認スキップ → `pending_hq` 直行
 - **予算**: 申請時 `estimated_amount` → 本部承認で `budget_amount` 確定（転記）→ 実績は `budget_actuals` に明細で積み上げ、`actual_amount` は明細の合計（`BudgetActualService`）
-- **予算履歴**: 累計額の変更を `project_budget_histories` に記録し案件詳細の履歴タブへ
+- **実績明細の登録と取消**: 明細は1件ずつ登録する（支出額は 1 円以上の整数、計上日は承認日から当日まで、費目は外注費・ライセンス費・機材費・その他、摘要は 100 文字以内）。明細は編集・削除しない。訂正は取消で行い、反対の金額で計上日と費目が同じ明細を追加して `reverses_id` で元の明細を指す。取り消せるのは手入力で金額が正の明細だけで、1回限り。登録と取消の後の合計は 0 円以上、確定予算の2倍以下（`BudgetActualService::recordEntry` / `reverseEntry`。定義は `07-actual-entries.md`）
+- **予算履歴**: 累計額の変更を `project_budget_histories` に記録し案件詳細の履歴タブへ（明細の登録・取消ごとに1件）
 - **月次集計**: ダッシュボードの月次グラフは、明細の計上日（`applied_on`）で月を判定する。定義は `materials/Design/budget-actuals/02-aggregation.md`
 - **分析の集計**: 部門別の集計は、承認日が集計期間内の案件を対象にし、実績は集計期間の終了日までの計上を合計する。他の部門の集計値は本部管理者と部門管理者に表示し、案件別の内訳は閲覧範囲（`visibleTo`）だけにする（`App\Services\BudgetAnalysisService`、`App\Support\AnalysisPeriod`。定義は `05-analysis-pages.md`）
 - **消費率**: DB カラムではなく `actual_amount / budget_amount * 100` で算出。しきい値との比較は割り算を使わない（`Project::scopeConsumptionAtLeast`。SQLite の整数の割り算による切り捨てを避ける）
@@ -178,7 +181,7 @@
 |------------|------|
 | 申請・承認 | 新規申請 / 承認待ち（一覧内）/ 案件一覧・申請タブ |
 | 開発管理 | 案件一覧・開発タブ / 案件詳細 / **S-14 タスク一覧** / タスクはモーダル |
-| 予算管理 | 案件一覧・予算タブ / 予算実績モーダル |
+| 予算管理 | 案件一覧・予算タブ / 案件詳細の予算タブ（予算情報・費目別の内訳・実績明細）/ 実績の登録・取消のダイアログ |
 | 共通 | 通知 / プロフィール |
 
 **サイドバー・ユーザーカードのロール説明文**（2026-05-12）: サイドバー下部のユーザーカードで、ログイン中ユーザーに次の補足文を表示する（表示位置は氏名および `ロール名 / 部門名` の下段）。
@@ -217,7 +220,7 @@ Controller のクエリ分岐 + Spatie + Policy の多層防御。
 | 下書き削除（`DELETE /projects/{id}`） | ○（本人・下書き・子案件なし） | × | × |
 | 承認待ち一覧 | × | `approvals.level=dept` | `approvals.level=hq` |
 | タスク CRUD | 自案件（主担当）※ | 自部門（承認済）※ | 全部門・**閲覧のみ** ※2 |
-| 予算実績入力 | 自案件の主担当 | 自部門かつ承認済（`BudgetController`） | × |
+| 実績明細の登録・取消 | 自案件の主担当（承認済み・予算額の確定が条件） | 自部門の承認済み案件（予算額の確定が条件。`ProjectPolicy::updateBudget`） | ×（閲覧のみ） |
 
 ※ 編集権は担当・確認者・主担当にも及ぶ（`ProjectWorkItemPolicy::canEditTaskContent`）。一覧は `Project::scopeVisibleTo` 参照。  
 ※2 **本部のタスク書き込み禁止**（方針 2026-05-12）。実装状況は `implementation_schedule.md` §3 マスト #9 とコードを照合。  
@@ -245,7 +248,7 @@ draft → pending_dept → pending_hq → approved
 ### 承認済み（`approved`）時のシステム挙動
 
 - 案件情報編集ロック（方針どおりコードで担保）
-- タスク・進捗入力・予算実績入力の解禁
+- タスク・進捗入力・実績明細の登録の解禁
 - `budget_amount` ← `estimated_amount` 転記
 
 ---

@@ -70,6 +70,25 @@ class ProjectPolicy
         return true;
     }
 
+    /**
+     * 実績明細の登録・取消。承認済みで予算額が確定した案件について、主担当、または同じ部門の部門管理者が行える。
+     * 本部管理者は閲覧だけ。設計: materials/Design/budget-actuals/07-actual-entries.md（6.4）
+     */
+    public function updateBudget(User $user, Project $project): bool
+    {
+        if ($project->status !== ProjectStatus::Approved || $project->budget_amount === null) {
+            return false;
+        }
+
+        if ($project->primary_assignee_id === $user->id) {
+            return true;
+        }
+
+        return $user->hasRole(Role::DeptManager->value)
+            && $user->department_id !== null
+            && $user->department_id === $project->department_id;
+    }
+
     public function delete(User $user, Project $project): bool
     {
         if ($project->applicant_id !== $user->id) {

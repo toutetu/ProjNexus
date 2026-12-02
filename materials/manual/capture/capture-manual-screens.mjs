@@ -12,6 +12,17 @@ const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:8000';
 // ダッシュボードと分析ページを撮る表示領域（1画面に収める目標の大きさ。設計 06-one-screen-layout.md）
 const ONE_SCREEN_VIEWPORT = { width: 1536, height: 695 };
 
+// 一部の画像だけを撮り直す場合は、保存する画像のファイル名をカンマ区切りで指定する。
+//   例：CAPTURE_ONLY=07_projects_show_budget.png,23_budget_modal.png
+// 撮影の手順はすべて実行し、指定した画像だけを保存する（データの状態を、すべて撮るときと同じにするため）。
+const CAPTURE_ONLY = new Set(
+    (process.env.CAPTURE_ONLY ?? '')
+        .split(',')
+        .map((name) => name.trim())
+        .filter(Boolean),
+);
+const isSelected = (name) => CAPTURE_ONLY.size === 0 || CAPTURE_ONLY.has(name);
+
 function loadIds(args = []) {
     const bootstrap = path.join(root, 'materials', 'manual', 'capture', 'manual-screenshot-bootstrap.php');
     const raw = execFileSync('php', [bootstrap, ...args], {
@@ -31,6 +42,10 @@ async function login(context, page, email) {
 }
 
 async function shot(page, name, opts = {}) {
+    if (!isSelected(name)) {
+        console.log('skipped', name);
+        return;
+    }
     const file = path.join(outDir, name);
     await page.screenshot({
         path: file,
@@ -195,13 +210,25 @@ async function main() {
     await shot(page, '22_task_modal.png');
     await closeRadixDialog(page);
 
-    // --- 23 budget actual modal ---
+    // --- 23 実績の登録のダイアログ（入力例を入れた状態。登録はしない） ---
     await page.goto(`${BASE}/projects/${ids.approved}?detailTab=budget`, { waitUntil: 'domcontentloaded' });
     await waitInertia(page);
-    await page.getByRole('button', { name: '実績を入力' }).click();
-    await page.getByRole('heading', { name: '予算実績入力' }).waitFor({ state: 'visible', timeout: 15_000 });
+    await page.getByRole('button', { name: '実績を登録' }).click();
+    await page.getByRole('heading', { name: '実績の登録' }).waitFor({ state: 'visible', timeout: 15_000 });
+    await page.locator('#budget-actual-amount').fill('350000');
+    await page.getByRole('radio', { name: '外注費' }).click();
+    await page.locator('#budget-actual-description').fill('承認画面の改修（追加要望分）');
+    await waitInertia(page);
     await shot(page, '23_budget_modal.png');
     await closeRadixDialog(page);
+
+    // --- 23a 実績の取消の確認（一覧の先頭の明細。取り消さずに閉じる） ---
+    await page.getByRole('button', { name: '取消', exact: true }).first().click();
+    await page.getByRole('heading', { name: '実績の取消' }).waitFor({ state: 'visible', timeout: 15_000 });
+    await waitInertia(page);
+    await shot(page, '23a_budget_reverse_dialog.png');
+    await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click();
+    await page.waitForTimeout(300);
 
     // --- 24–26 member tasks ---
     await page.goto(`${BASE}/member-tasks?view=board`, { waitUntil: 'domcontentloaded' });
@@ -359,11 +386,15 @@ async function main() {
     await bell.scrollIntoViewIfNeeded();
     // 未読の件数のバッジはリンクの枠の外（右上）にはみ出して表示されるため、ベルの周りを広めに切り出す
     const bellIcon = await bell.locator('svg').boundingBox();
-    await page.screenshot({
-        path: path.join(outDir, '43_header_bell_unread.png'),
-        clip: { x: bellIcon.x - 16, y: bellIcon.y - 16, width: bellIcon.width + 40, height: bellIcon.height + 30 },
-    });
-    console.log('saved 43_header_bell_unread.png');
+    if (isSelected('43_header_bell_unread.png')) {
+        await page.screenshot({
+            path: path.join(outDir, '43_header_bell_unread.png'),
+            clip: { x: bellIcon.x - 16, y: bellIcon.y - 16, width: bellIcon.width + 40, height: bellIcon.height + 30 },
+        });
+        console.log('saved 43_header_bell_unread.png');
+    } else {
+        console.log('skipped 43_header_bell_unread.png');
+    }
 
     // --- 44 dev progress bars ---
     await page.goto(`${BASE}/projects?tab=dev`, { waitUntil: 'domcontentloaded' });

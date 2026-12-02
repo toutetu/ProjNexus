@@ -503,7 +503,7 @@ const demoRoles = [
         role: '申請者',
         icon: UserRound,
         email: 'applicant@example.com',
-        experience: '案件の起案、担当タスクの進捗更新、担当案件の予算実績入力',
+        experience: '案件の起案、担当タスクの進捗更新、担当案件の実績の登録・取消',
     },
     {
         role: '部門管理者',

@@ -51,7 +51,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/projects/{project}/approve', [ApprovalController::class, 'approve'])->name('projects.approve');
     Route::post('/projects/{project}/reject', [ApprovalController::class, 'reject'])->name('projects.reject');
     Route::get('/projects/{project}/budget-input', [BudgetController::class, 'edit'])->name('projects.budget-input');
-    Route::put('/projects/{project}/budget', [BudgetController::class, 'update'])->name('projects.budget.update');
+    Route::post('/projects/{project}/budget-actuals', [BudgetController::class, 'store'])->name('projects.budget-actuals.store');
+    Route::post('/projects/{project}/budget-actuals/{budgetActual}/reverse', [BudgetController::class, 'reverse'])
+        ->scopeBindings()
+        ->name('projects.budget-actuals.reverse');
     Route::post('/projects/{project}/tasks', [ProjectTaskController::class, 'store'])->name('projects.tasks.store');
     Route::put('/projects/{project}/tasks/{task}', [ProjectTaskController::class, 'update'])->name('projects.tasks.update');
     Route::put('/projects/{project}/tasks/{task}/status', [ProjectTaskController::class, 'updateStatus'])->name(

@@ -12,6 +12,7 @@ use Database\Seeders\DepartmentSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
@@ -74,5 +75,44 @@ class BudgetActualBackfillTest extends TestCase
                 0.001,
             );
         }
+    }
+
+    /**
+     * 費目と取消元の列の追加（設計 07-actual-entries.md の5.1、T-E11）。既存の明細は、どちらも NULL のまま残る。
+     */
+    public function test_category_and_reversal_columns_keep_existing_entries(): void
+    {
+        $this->seed([DepartmentSeeder::class, RolePermissionSeeder::class]);
+        $dept = Department::query()->where('name', '開発1部')->firstOrFail();
+        $user = User::factory()->create(['department_id' => $dept->id]);
+        $project = Project::query()->create([
+            'title' => '列の追加の検証',
+            'applicant_id' => $user->id,
+            'department_id' => $dept->id,
+            'status' => ProjectStatus::Approved,
+            'estimated_amount' => 1_000_000,
+            'budget_amount' => 1_000_000,
+            'actual_amount' => 300_000,
+            'approved_at' => '2026-10-01 16:00:00',
+            'revision' => 1,
+        ]);
+
+        $migration = require database_path('migrations/2026_12_03_100000_add_category_and_reversal_to_budget_actuals_table.php');
+        $migration->down();
+        $this->assertFalse(Schema::hasColumn('budget_actuals', 'category'));
+
+        DB::table('budget_actuals')->insert([
+            'project_id' => $project->id, 'amount' => 300_000, 'applied_on' => '2026-10-20', 'source' => 'manual',
+            'description' => '実績額の更新（累計入力）', 'created_by' => $user->id,
+            'created_at' => '2026-10-20 15:00:00', 'updated_at' => '2026-10-20 15:00:00',
+        ]);
+
+        $migration->up();
+
+        $row = DB::table('budget_actuals')->where('project_id', $project->id)->sole();
+        $this->assertNull($row->category);
+        $this->assertNull($row->reverses_id);
+        $this->assertSame('実績額の更新（累計入力）', $row->description);
+        $this->assertEqualsWithDelta(300_000, (float) $row->amount, 0.001);
     }
 }

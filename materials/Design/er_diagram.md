@@ -20,7 +20,7 @@
 | 8 | project_budget_histories | 予算実績（`actual_amount`）更新の監査 |
 | 9 | notifications | アプリ内通知 |
 | 10 | project_attachments | 案件申請のファイル添付（`storage/app/project_attachments/`） |
-| 11 | budget_actuals | 実績明細（計上日・発生元・外部ID）。`projects.actual_amount` は明細の合計 |
+| 11 | budget_actuals | 実績明細（計上日・費目・摘要・発生元・外部ID・取消元）。`projects.actual_amount` は明細の合計 |
 
 ### 補足（図に含めないテーブル）
 
@@ -46,7 +46,7 @@
 | task_attachments | タスクへのファイル添付 | task_id で参照 |
 | project_comments | 案件レベルのコメント | project_id で参照 |
 
-> **実績の持ち方（2026-12 変更）**：課題2 で計画していた `budget_actuals` を実装し、実績を明細で積み上げる **追加方式** に移行した。`projects.actual_amount` は明細の合計を保存する列として残す。実績入力の画面は累計額の入力のままで、差額を明細として登録する。詳細は `materials/Design/budget-actuals/01-database-design.md`。費目・用途・メモの列は、支出明細の入力画面を作るときに追加する。
+> **実績の持ち方（2026-12 変更）**：課題2 で計画していた `budget_actuals` を実装し、実績を明細で積み上げる **追加方式** に移行した。`projects.actual_amount` は明細の合計を保存する列として残す。2026-12-02 から、実績は明細を1件ずつ登録する（支出額・計上日・費目・摘要）。累計額の入力は廃止した。訂正は取消（反対の金額の明細を追加し、`reverses_id` で元の明細を指す）で行い、明細は編集・削除しない。詳細は `materials/Design/budget-actuals/01-database-design.md` と `07-actual-entries.md`。メモの列は、摘要で足りるため追加しない。
 
 
 ## ER図
@@ -159,10 +159,12 @@ erDiagram
   budget_actuals {
     bigint id PK
     bigint project_id FK "対象案件"
-    decimal amount "計上額(負の値は訂正)"
+    decimal amount "計上額(負の値は訂正・取消)"
     date applied_on "計上日(月次集計の基準)"
+    string category "費目(nullable・NULLは未分類)"
     string source "発生元 manual / accounting"
     string external_id "発生元での識別子(nullable)"
+    bigint reverses_id FK "取消元の明細(nullable・unique)"
     string description "摘要(nullable)"
     bigint created_by FK "登録者(nullable)"
     timestamp created_at
@@ -212,6 +214,7 @@ erDiagram
   projects ||--o{ tasks : "タスク"
   projects ||--o{ project_budget_histories : "予算実績履歴"
   projects ||--o{ budget_actuals : "実績明細"
+  budget_actuals |o--o| budget_actuals : "取消"
   projects ||--o{ project_attachments : "ファイル添付"
   projects ||--o{ notifications : "通知"
   projects o|--o{ projects : "再申請"
@@ -251,7 +254,7 @@ erDiagram
 | 項目 | 内容 |
 |------|------|
 | Eloquent | `App\Models\ProjectBudgetHistory`（テーブル名 `project_budget_histories`） |
-| 記録タイミング | `BudgetController@update` で累計額が変わったとき（`BudgetActualService::recordManualTotal` が実績明細と一緒に記録する） |
+| 記録タイミング | 実績明細の登録（`BudgetController@store` → `BudgetActualService::recordEntry`）と取消（`BudgetController@reverse` → `BudgetActualService::reverseEntry`）のたびに1件。明細と同じトランザクションで記録する（2026-12-02 の変更前は、累計額の入力 `BudgetController@update` で記録していた） |
 | 記録内容 | `old_actual_amount` / `new_actual_amount` / `user_id` / `created_at` |
 | 表示先 | `Projects/Show` の履歴タブ（「予算実績を更新」イベントとして時系列表示） |
 | 型 | `old_actual_amount` / `new_actual_amount` は migration 上 **unsignedBigInteger**（`projects.actual_amount` の decimal(15,2) とは型が異なる。円の整数表現として運用） |
@@ -260,12 +263,13 @@ erDiagram
 
 | 項目 | 内容 |
 |------|------|
-| Eloquent | `App\Models\BudgetActual`。発生元は `App\Enums\BudgetActualSource`（`manual` / `accounting`）。計上日は `App\Casts\DateOnly` で `Y-m-d` のまま保存 |
-| 書き込み | `App\Services\BudgetActualService` だけが行う（シーダーと移行処理を除く）。登録と同じトランザクションで `projects.actual_amount` を明細の合計に更新する |
-| 制約 | (`project_id`, `applied_on`) にインデックス、(`source`, `external_id`) に一意制約。案件の削除で明細も削除 |
+| Eloquent | `App\Models\BudgetActual`。発生元は `App\Enums\BudgetActualSource`（`manual` / `accounting`）、費目は `App\Enums\BudgetActualCategory`（下の区分値）。計上日は `App\Casts\DateOnly` で `Y-m-d` のまま保存。取消元 `reverses()`、取消の明細 `reversal()` |
+| 書き込み | `App\Services\BudgetActualService` だけが行う（シーダーと移行処理を除く）。登録（`recordEntry`）と取消（`reverseEntry`）と同じトランザクションで `projects.actual_amount` を明細の合計に更新する。明細は編集・削除しない |
+| 取消 | 反対の金額で、計上日と費目が元の明細と同じ明細を追加し、`reverses_id` で元の明細を指す。摘要は「取消：（元の摘要）」。取り消せるのは、手入力で金額が正の、取消ではない明細だけで、1回限り |
+| 制約 | (`project_id`, `applied_on`) にインデックス、(`source`, `external_id`) に一意制約。`reverses_id` は自身の `id` への外部キー（元の明細の削除時は NULL）と一意制約。案件の削除で明細も削除 |
 | 集計 | ダッシュボードの月次グラフは `applied_on` で月を判定する（`DashboardController`） |
-| 移行 | migration `2026_12_01_100000_create_budget_actuals_table` が、既存の実績額を更新履歴と残額から明細に移す |
-| 設計 | `materials/Design/budget-actuals/01-database-design.md` |
+| 移行 | migration `2026_12_01_100000_create_budget_actuals_table` が、既存の実績額を更新履歴と残額から明細に移す。`2026_12_03_100000_add_category_and_reversal_to_budget_actuals_table` が `category` と `reverses_id` を追加する（既存の行は NULL のまま） |
+| 設計 | `materials/Design/budget-actuals/01-database-design.md`、`07-actual-entries.md` |
 
 ---
 
@@ -343,6 +347,23 @@ erDiagram
 > **課題1**：DB カラムは nullable で残すが、UI には表示しない（S-10 のフォームに入力欄なし）。  
 > **課題2**：Backlog のカテゴリ機能として UI に追加し、フィルタ・集計軸に活用。
 
+### budget_actuals.source（`App\Enums\BudgetActualSource`・DBは varchar）
+
+| 値 | 説明 |
+|---|------|
+| manual | 手入力（画面からの登録・取消） |
+| accounting | 会計連携（将来。`external_id` 必須） |
+
+### budget_actuals.category（`App\Enums\BudgetActualCategory`・DBは varchar(20)・2026-12-02 追加）
+
+| 値 | 説明 |
+|---|------|
+| outsourcing | 外注費 |
+| license | ライセンス費 |
+| equipment | 機材費 |
+| other | その他 |
+| NULL | 未分類（費目の追加より前に登録された明細） |
+
 ### approvals.level
 | 値 | 説明 |
 |---|---|
@@ -406,7 +427,7 @@ projects.status が approved になった時点で以下が解禁される：
 | 案件情報の編集 | ○（申請者のみ） | ✕（確定済み） |
 | タスクの作成・編集 | ✕ | ○（本部管理者は **閲覧のみ**・方針。実装は `implementation_schedule.md` §3 マスト #9） |
 | 予算額（budget_amount）の確定 | ✕ | ○（承認時に自動設定） |
-| 予算実績（actual_amount）の入力 | ✕ | ○（本部管理者は入力しない。主担当・部門管理者） |
+| 実績明細の登録・取消（actual_amount は明細の合計） | ✕ | ○（主担当、または同じ部門の部門管理者。予算額の確定が条件。本部管理者は閲覧のみ。`ProjectPolicy::updateBudget`） |
 | 進捗率の更新 | ✕ | ○（本部管理者はタスク閲覧のみのため対象外） |
 
 ## 予算管理
@@ -419,15 +440,17 @@ projects.status が approved になった時点で以下が解禁される：
 
 ### 現在の実装 - 実績明細の追加方式（2026-12 から）
 - 実績は `budget_actuals` に明細として積み上げる。`projects.actual_amount` は明細の合計を保存する列
-- S-11 予算実績入力モーダルは「実績額（円）」の単一入力欄のまま。入力された累計額と現在の合計の差額を、明細1件として登録する（計上日は入力日）
-- 更新監査のため、`project_budget_histories` にも累計額の変更を記録する（従来どおり）
+- 2026-12-02 から、S-11 の登録のダイアログ（題「実績の登録」）で、支出額・計上日・費目・摘要を入力し、明細を1件登録する（`BudgetActualService::recordEntry`）。計上日は承認日から当日まで。登録後の合計は確定予算の2倍以下
+- 明細は編集・削除しない。訂正は、案件詳細の予算タブの「取消」で行う（反対の金額の明細を追加。`BudgetActualService::reverseEntry`）
+- 更新監査のため、`project_budget_histories` にも累計額の変更を記録する（登録・取消ごとに1件）
 - ダッシュボードの月次グラフは、明細の計上日で月別に集計する（累計予算と累計実績）
+- 2026-12-02 の変更前は、S-11 で累計額を入力し、現在の合計との差額を明細1件として登録していた（`recordManualTotal`。廃止）
 
 ### 以前の実装 - 上書き方式（課題1）
 - `projects.actual_amount` をユーザーが直接更新（累計額を入力）し、`project_budget_histories` に更新履歴を保存していた
 - 既存の実績額は、migration で明細に移行した
 
 ### 今後の拡張
-- 支出明細の入力画面（S-11 の「今回の支出額」形式）→ `budget_actuals` に費目・用途・メモの列を追加
 - 費目別予算管理 → `budget_items` テーブル追加
+- ダッシュボードと分析ページでの費目別の集計
 - 会計システムとの連携 → `budget_actuals.source = accounting` の明細として取り込む（`materials/Design/budget-actuals/04-accounting-integration.md`）

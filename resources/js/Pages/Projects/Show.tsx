@@ -24,6 +24,7 @@ import ApprovalStepperFull, {
     type ApprovalTimelineItem,
 } from '@/Components/Approval/ApprovalStepperFull';
 import ProjectAttachmentField from '@/Components/Form/ProjectAttachmentField';
+import BudgetActualsPanel from '@/Components/Budget/BudgetActualsPanel';
 import ApprovalDialog from '@/Components/Modals/ApprovalDialog';
 import BudgetActualDialog from '@/Components/Modals/BudgetActualDialog';
 import KanbanBoard from '@/Components/MemberTasks/KanbanBoard';
@@ -39,6 +40,7 @@ import { Button } from '@/Components/ui/button';
 import { Infotip } from '@/Components/ui/infotip';
 import { Input } from '@/Components/ui/input';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import type { BudgetActualEntry, BudgetCategoryOption, BudgetProjectSummary } from '@/lib/budgetActuals';
 import { PROJECT_LIST_PAGE_TITLE } from '@/lib/projectListLabels';
 import { sectionNavTheme, sidebarHistoryTabTheme } from '@/lib/sidebarNavTheme';
 import {
@@ -64,6 +66,10 @@ interface ProjectShowData {
     estimatedDays: number | null;
     budgetAmount: number | null;
     actualAmount: number | null;
+    /** 承認日（YYYY-MM-DD）。承認済みの案件のみ */
+    approvedOn?: string | null;
+    /** 実績明細。承認済みでない案件では空 */
+    budgetActuals: BudgetActualEntry[];
     submittedAt: string | null;
     revision: number;
     parentProjectId: number | null;
@@ -99,6 +105,7 @@ interface Props {
     canTakeBack: boolean;
     canManageTasks: boolean;
     canUpdateBudget: boolean;
+    budgetCategoryOptions: BudgetCategoryOption[];
     taskAssignees: Array<{ id: number; name: string }>;
 }
 
@@ -150,16 +157,8 @@ type HistoryEvent = {
     statusChip?: ProjectStatus;
 };
 
-const formatCurrency = (value: number | null) => {
-    if (value === null) return '—';
-    return `¥${Math.trunc(value).toLocaleString('ja-JP')}`;
-};
-
 const formatAmountForDisplay = (value: number | null): string =>
     value === null ? '' : Math.trunc(value).toLocaleString('ja-JP');
-
-const consumptionRate = (actual: number | null, budget: number | null): number =>
-    budget && budget > 0 ? Math.round(((actual ?? 0) / budget) * 1000) / 10 : 0;
 
 const progressRateTone = (rate: number): { bar: string; text: string } => {
     if (rate > 100) return { bar: 'bg-brand-red', text: 'text-brand-red' };
@@ -469,6 +468,7 @@ export default function ProjectsShow({
     canTakeBack,
     canManageTasks,
     canUpdateBudget,
+    budgetCategoryOptions,
     taskAssignees,
 }: Props) {
     const skipsDeptStep =
@@ -590,7 +590,16 @@ export default function ProjectsShow({
     const closedTaskCount = project.tasks.filter((task) => task.status === 'closed').length;
     const projectProgress = project.progressRate;
     const taskProgressTone = progressRateTone(projectProgress);
-    const budgetRate = consumptionRate(project.actualAmount, project.budgetAmount);
+    // 金額は decimal のため文字列で届く。加算に使うので数値にする
+    const budgetSummary: BudgetProjectSummary = {
+        id: project.id,
+        title: project.title,
+        projectCode: project.projectCode,
+        primaryAssignee: project.primaryAssignee,
+        budgetAmount: project.budgetAmount === null ? null : Number(project.budgetAmount),
+        actualAmount: project.actualAmount === null ? null : Number(project.actualAmount),
+        approvedOn: project.approvedOn ?? null,
+    };
     const editingTask =
         editingTaskId === null ? null : project.tasks.find((task) => task.id === editingTaskId) ?? null;
     const [activeTab, setActiveTab] = useState<DetailTab>(() => {
@@ -606,7 +615,7 @@ export default function ProjectsShow({
     const activeSidebarKey =
         activeTab === 'tasks'
             ? 'projects-dev'
-            : activeTab === 'budget' && budgetDialogOpen
+            : activeTab === 'budget' && budgetDialogOpen && canUpdateBudget
               ? 'budget-input'
               : activeTab === 'budget'
               ? 'projects-budget'
@@ -1415,60 +1424,16 @@ export default function ProjectsShow({
                         </section>
                     )}
                     {showDevBudgetTabs && activeTab === 'budget' && (
-                        <div className="space-y-4 p-6">
-                            <div className="grid gap-4 md:grid-cols-3">
-                                <div className="rounded-lg border border-brand-border bg-white p-4">
-                                    <p className="text-xs font-semibold uppercase tracking-wider text-brand-muted">
-                                        予算情報
-                                    </p>
-                                    <ul className="mt-2 space-y-1 text-sm text-brand-dark">
-                                        <li>予算: {formatCurrency(project.budgetAmount)}</li>
-                                        <li>実績: {formatCurrency(project.actualAmount)}</li>
-                                    </ul>
-                                    <div className="mt-3">
-                                        <div className="mb-1 flex items-center justify-between text-xs">
-                                            <span className="text-brand-muted">消費率</span>
-                                            <span className="font-mono font-semibold">{budgetRate.toFixed(1)}%</span>
-                                        </div>
-                                        <div className="h-2 overflow-hidden rounded-full bg-[#E9ECEF]">
-                                            <div
-                                                className={
-                                                    budgetRate > 100
-                                                        ? 'h-full bg-brand-red'
-                                                        : budgetRate >= 86
-                                                          ? 'h-full bg-[#F59E0B]'
-                                                          : budgetRate >= 61
-                                                            ? 'h-full bg-brand-blue'
-                                                            : 'h-full bg-[#16A34A]'
-                                                }
-                                                style={{ width: `${Math.min(budgetRate, 100)}%` }}
-                                            />
-                                        </div>
-                                    </div>
-                                    <Button
-                                        type="button"
-                                        variant={canUpdateBudget ? 'default' : 'secondary'}
-                                        size="sm"
-                                        className="mt-3 w-full gap-1.5"
-                                        disabled={!canUpdateBudget}
-                                        onClick={() => {
-                                            setBudgetDialogOpen(true);
-                                            setActiveTab('budget');
-                                            syncBudgetInputQuery(true);
-                                        }}
-                                    >
-                                        <Wallet className="h-4 w-4" />
-                                        実績を入力
-                                    </Button>
-                                </div>
-                                <div className="rounded-lg border border-brand-border bg-white p-4 md:col-span-2">
-                                    <p className="text-sm text-brand-muted">
-                                        予算タブでは、S-03cの方針に合わせて予算額・実績額・消費率を確認します。
-                                        実績入力は承認済み案件で、主担当または部門長が操作できます。
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
+                        <BudgetActualsPanel
+                            project={budgetSummary}
+                            entries={project.budgetActuals}
+                            categoryOptions={budgetCategoryOptions}
+                            canUpdateBudget={canUpdateBudget}
+                            onRegister={() => {
+                                setBudgetDialogOpen(true);
+                                syncBudgetInputQuery(true);
+                            }}
+                        />
                     )}
                     </div>
                 </section>
@@ -1536,21 +1501,17 @@ export default function ProjectsShow({
                     editingTask === null ? !canManageTasks : !editingTask.canUpdate
                 }
             />
-            <BudgetActualDialog
-                open={budgetDialogOpen}
-                onClose={() => {
-                    setBudgetDialogOpen(false);
-                    syncBudgetInputQuery(false);
-                }}
-                source="show-budget"
-                project={{
-                    id: project.id,
-                    title: project.title,
-                    primaryAssignee: project.primaryAssignee,
-                    budgetAmount: project.budgetAmount,
-                    actualAmount: project.actualAmount,
-                }}
-            />
+            {showDevBudgetTabs && canUpdateBudget && (
+                <BudgetActualDialog
+                    open={budgetDialogOpen && activeTab === 'budget'}
+                    onClose={() => {
+                        setBudgetDialogOpen(false);
+                        syncBudgetInputQuery(false);
+                    }}
+                    project={budgetSummary}
+                    categoryOptions={budgetCategoryOptions}
+                />
+            )}
         </AuthenticatedLayout>
     );
 }

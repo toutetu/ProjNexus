@@ -2,22 +2,31 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ProjectStatus;
-use App\Enums\Role;
+use App\Enums\BudgetActualCategory;
+use App\Exceptions\BudgetActualRuleException;
+use App\Http\Requests\StoreBudgetActualRequest;
+use App\Models\BudgetActual;
 use App\Models\Project;
 use App\Services\BudgetActualService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
+/**
+ * 実績明細の登録と取消。設計: materials/Design/budget-actuals/07-actual-entries.md（6章）
+ */
 class BudgetController extends Controller
 {
     public function __construct(private readonly BudgetActualService $budgetActualService)
     {
     }
 
-    public function edit(Request $request, Project $project): RedirectResponse
+    /**
+     * 案件詳細の予算タブに移り、登録のダイアログを開く。
+     */
+    public function edit(Project $project): RedirectResponse
     {
-        abort_unless($this->canUpdateBudget($request, $project), 403);
+        $this->authorize('updateBudget', $project);
 
         return redirect()->route('projects.show', [
             'project' => $project->id,
@@ -26,65 +35,43 @@ class BudgetController extends Controller
         ]);
     }
 
-    public function update(Request $request, Project $project): RedirectResponse
+    public function store(StoreBudgetActualRequest $request, Project $project): RedirectResponse
     {
-        abort_unless($this->canUpdateBudget($request, $project), 403);
+        $validated = $request->validated();
 
-        $budgetAmount = (float) ($project->budget_amount ?? 0);
-        $maxAmount = max(0, (int) floor($budgetAmount * 2));
-
-        $validated = $request->validate(
-            [
-                'actual_amount' => ['required', 'integer', 'regex:/^\d+$/', 'min:0', "max:{$maxAmount}"],
-            ],
-            [
-                'required' => ':attribute は必須です。',
-                'integer' => ':attribute は整数で入力してください。',
-                'regex' => ':attribute は小数なしの整数で入力してください。',
-                'min' => ':attribute は :min 以上で入力してください。',
-                'max' => ':attribute は :max 以下で入力してください。',
-            ],
-            [
-                'actual_amount' => '実績額',
-            ],
-        );
-
-        // 累計額の入力を、差額の実績明細として登録する（合計の再計算と変更履歴の記録を含む）
-        $this->budgetActualService->recordManualTotal($project, (int) $validated['actual_amount'], $request->user());
-
-        $source = $request->string('source')->toString();
-        if ($source === 'show-budget') {
-            return redirect()
-                ->route('projects.show', [
-                    'project' => $project->id,
-                    'detailTab' => 'budget',
-                ])
-                ->with('success', '予算実績を更新しました。');
+        try {
+            $this->budgetActualService->recordEntry(
+                $project,
+                (int) $validated['amount'],
+                $validated['applied_on'],
+                BudgetActualCategory::from($validated['category']),
+                $validated['description'],
+                $request->user(),
+            );
+        } catch (BudgetActualRuleException $e) {
+            throw ValidationException::withMessages([$e->field => $e->getMessage()]);
         }
 
-        if ($source === 'budget-input') {
-            return redirect()
-                ->route('projects.budget-input', $project)
-                ->with('success', '予算実績を更新しました。');
-        }
-
-        return redirect()
-            ->route('projects.show', $project)
-            ->with('success', '予算実績を更新しました。');
+        return $this->backToBudgetTab($project, '実績を登録しました。');
     }
 
-    private function canUpdateBudget(Request $request, Project $project): bool
+    public function reverse(Request $request, Project $project, BudgetActual $budgetActual): RedirectResponse
     {
-        $user = $request->user();
+        $this->authorize('updateBudget', $project);
 
-        return $project->status === ProjectStatus::Approved
-            && (
-                $project->primary_assignee_id === $user?->id
-                || (
-                    $user?->hasRole(Role::DeptManager->value)
-                    && $user?->department_id === $project->department_id
-                )
-            )
-            && $project->budget_amount !== null;
+        try {
+            $this->budgetActualService->reverseEntry($budgetActual, $request->user());
+        } catch (BudgetActualRuleException $e) {
+            throw ValidationException::withMessages(['entry' => $e->getMessage()]);
+        }
+
+        return $this->backToBudgetTab($project, '実績を取り消しました。');
+    }
+
+    private function backToBudgetTab(Project $project, string $message): RedirectResponse
+    {
+        return redirect()
+            ->route('projects.show', ['project' => $project->id, 'detailTab' => 'budget'])
+            ->with('success', $message);
     }
 }

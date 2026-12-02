@@ -3,16 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ApprovalAction;
+use App\Enums\BudgetActualCategory;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
 use App\Models\Approval;
+use App\Models\BudgetActual;
 use App\Models\Department;
 use App\Models\Project;
 use App\Models\ProjectAttachment;
 use App\Models\ProjectWorkItem;
 use App\Models\User;
 use App\Services\ApprovalService;
+use App\Services\BudgetActualService;
 use App\Services\ProjectAttachmentService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
@@ -436,6 +439,19 @@ class ProjectController extends Controller
             },
         ]);
 
+        // 実績明細（予算タブ）。予算タブは承認済みの案件だけに表示する
+        $isApproved = $project->status === ProjectStatus::Approved;
+        $canUpdateBudget = $user?->can('updateBudget', $project) ?? false;
+        $budgetActuals = $isApproved
+            ? $project->budgetActuals()
+                ->with('creator:id,name')
+                ->withExists('reversal')
+                ->orderByDesc('applied_on')
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->get()
+            : collect();
+
         $rejectedAt = null;
         $rejectedComment = null;
         if ($project->status === ProjectStatus::Rejected) {
@@ -471,15 +487,8 @@ class ProjectController extends Controller
             'canApproveHq' => $canApproveHq,
             'canTakeBack' => $canTakeBack,
             'canManageTasks' => $user?->can('create', [ProjectWorkItem::class, $project]) ?? false,
-            'canUpdateBudget' => $project->status === ProjectStatus::Approved
-                && (
-                    $project->primary_assignee_id === $user?->id
-                    || (
-                        $user?->hasRole(Role::DeptManager->value)
-                        && $user?->department_id === $project->department_id
-                    )
-                )
-                && $project->budget_amount !== null,
+            'canUpdateBudget' => $canUpdateBudget,
+            'budgetCategoryOptions' => BudgetActualCategory::options(),
             'taskAssignees' => User::query()
                 ->where('department_id', $project->department_id)
                 ->select(['id', 'name'])
@@ -548,6 +557,21 @@ class ProjectController extends Controller
                         'newValue' => $history->new_value,
                         'createdAt' => $history->created_at?->toIso8601String(),
                     ])->values(),
+                ])->values(),
+                // 計上日の下限（承認日）。承認済みの案件だけ
+                'approvedOn' => $isApproved ? BudgetActualService::approvedOn($project) : null,
+                'budgetActuals' => $budgetActuals->map(fn (BudgetActual $entry) => [
+                    'id' => $entry->id,
+                    'appliedOn' => $entry->applied_on->toDateString(),
+                    'amount' => (float) $entry->amount,
+                    'category' => $entry->category?->value,
+                    'description' => $entry->description,
+                    'source' => $entry->source->value,
+                    'createdBy' => $entry->creator?->name,
+                    'createdAt' => $entry->created_at?->toIso8601String(),
+                    'reversesId' => $entry->reverses_id,
+                    'isReversed' => (bool) $entry->reversal_exists,
+                    'canReverse' => $canUpdateBudget && $entry->isReversibleKind() && ! $entry->reversal_exists,
                 ])->values(),
                 'budgetHistories' => $project->budgetHistories->map(fn ($history) => [
                     'id' => $history->id,

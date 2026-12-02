@@ -1,6 +1,7 @@
 // ダッシュボード、部門別分析、月次分析が、目標の表示領域で縦にスクロールしないことを確かめる。
-// 案件一覧（1ページ5件）も確かめる。
-// 設計：materials/Design/budget-actuals/06-one-screen-layout.md の7章（T-L1〜T-L5）と10章（T-L8）
+// 案件一覧（1ページ5件）と、案件詳細の予算タブ、実績の登録のダイアログも確かめる。
+// 設計：materials/Design/budget-actuals/06-one-screen-layout.md の7章（T-L1〜T-L5）と10章（T-L8）、
+//       07-actual-entries.md の 9.3（T-L9、T-L10）
 //
 // 使い方：デモデータを投入した確認用のサーバーを起動してから実行する。
 //   BASE_URL=http://127.0.0.1:8000 npm run check:one-screen
@@ -20,6 +21,12 @@ const ROLES = ['hq@example.com', 'dept@example.com', 'applicant@example.com'];
 const PAGES = ['/dashboard', '/dashboard/departments', '/dashboard/trend'];
 /** 案件一覧の各タブ。表示件数は既定の5件（per_page=5 を付けて、覚えている件数に左右されないようにする） */
 const LIST_PAGES = ['/projects?tab=approval&per_page=5', '/projects?tab=dev&per_page=5', '/projects?tab=budget&per_page=5'];
+/**
+ * 予算タブを確かめる案件。取消の例がある案件と、3つのロールが閲覧できる中で明細の最も多い案件。
+ * デモデータの案件の id は、案件 ID（PRJ-SEED-0011 など）の番号と同じ。
+ */
+const BUDGET_PROJECTS = ['PRJ-SEED-0011', 'PRJ-SEED-0018'];
+const budgetTabUrl = (code, query = '') => `/projects/${Number(code.slice(-4))}?detailTab=budget${query}`;
 
 const results = [];
 const record = (id, label, ok, detail) => {
@@ -83,6 +90,27 @@ async function main() {
             record('T-L8', `${email} ${url}`, m.pageOverflow === 0 && m.pageWidthOverflow === 0, `はみ出し 縦${m.pageOverflow} 横${m.pageWidthOverflow}`);
         }
     }
+
+    // T-L9：案件詳細の予算タブは、3つのロールで縦にスクロールしない
+    for (const email of ROLES) {
+        await login(context, page, email);
+        for (const code of BUDGET_PROJECTS) {
+            const m = await measure(page, budgetTabUrl(code));
+            record('T-L9', `${email} ${code}`, m.pageOverflow === 0 && m.pageWidthOverflow === 0, `はみ出し 縦${m.pageOverflow} 横${m.pageWidthOverflow}`);
+        }
+    }
+
+    // T-L10：実績の登録のダイアログは、画面に収まり、中がスクロールしない（主担当の申請者）
+    await login(context, page, 'applicant@example.com');
+    await page.goto(`${BASE}${budgetTabUrl(BUDGET_PROJECTS[0], '&budgetInput=1')}`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-slot="dialog-content"]', { timeout: 10_000 });
+    await page.waitForTimeout(500);
+    const dialog = await page.evaluate(() => {
+        const content = document.querySelector('[data-slot="dialog-content"]');
+        const rect = content.getBoundingClientRect();
+        return { inner: content.scrollHeight - content.clientHeight, top: Math.round(rect.top), bottom: Math.round(rect.bottom), viewport: window.innerHeight };
+    });
+    record('T-L10', BUDGET_PROJECTS[0], dialog.inner === 0 && dialog.top >= 0 && dialog.bottom <= dialog.viewport, `中のはみ出し ${dialog.inner} 位置 ${dialog.top}〜${dialog.bottom}／${dialog.viewport}`);
 
     // T-L2：行の多い条件でも、表の枠の中がスクロールしない（本部管理者）
     await login(context, page, 'hq@example.com');

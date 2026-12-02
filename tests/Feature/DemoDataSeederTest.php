@@ -88,11 +88,29 @@ class DemoDataSeederTest extends TestCase
         $this->assertSame([
             'projects' => 45,
             'approvals' => 61,
-            'budget_actuals' => 94,
-            'budget_histories' => 94,
+            'budget_actuals' => 96,
+            'budget_histories' => 96,
             'tasks' => 223,
             'task_histories' => 659,
         ], $this->counts());
+
+        // 07 の 8.3：PRJ-SEED-0011 の明細（計上日の順、同じ日は登録の順）
+        $seed11 = Project::query()->where('project_code', 'PRJ-SEED-0011')->sole();
+        $this->assertSame([
+            ['2026-09-24', 'license', '承認ワークフローの開発ツール利用料', 540_000],
+            ['2026-09-24', 'equipment', '検証用端末（別案件の費用）', 150_000],
+            ['2026-09-24', 'equipment', '取消：検証用端末（別案件の費用）', -150_000],
+            ['2026-10-24', 'outsourcing', '承認ワークフローの開発委託（10月分）', 900_000],
+            ['2026-11-24', 'outsourcing', '承認ワークフローの開発委託（11月分）', 900_000],
+        ], BudgetActual::query()->where('project_id', $seed11->id)->orderBy('applied_on')->orderBy('created_at')->orderBy('id')->get()
+            ->map(fn (BudgetActual $e) => [$e->applied_on->toDateString(), $e->category->value, $e->description, (int) $e->amount])->all());
+
+        // 07 の 8.1：完了した案件の最後は「その他」、4回目は「機材費」
+        $seed31 = Project::query()->where('project_code', 'PRJ-SEED-0031')->sole();
+        $this->assertSame(
+            ['license', 'outsourcing', 'outsourcing', 'equipment', 'other'],
+            BudgetActual::query()->where('project_id', $seed31->id)->orderBy('applied_on')->pluck('category')->map->value->all(),
+        );
 
         $statuses = ProjectWorkItem::query()->get()->countBy(fn (ProjectWorkItem $t) => $t->status->value)->all();
         ksort($statuses);
@@ -231,6 +249,10 @@ class DemoDataSeederTest extends TestCase
             );
             foreach ($project->budgetActuals as $entry) {
                 $this->assertTrue($entry->applied_on->lessThanOrEqualTo($today), "{$code} 計上日");
+                // T-E12：費目と摘要があり、計上日は承認日以降
+                $this->assertNotNull($entry->category, "{$code} 費目");
+                $this->assertNotEmpty($entry->description, "{$code} 摘要");
+                $this->assertTrue($entry->applied_on->greaterThanOrEqualTo($project->approved_at->copy()->startOfDay()), "{$code} 計上日の下限");
             }
 
             // T-S4：タスクがあり、担当者と確認者は案件と同じ部門
@@ -251,6 +273,15 @@ class DemoDataSeederTest extends TestCase
         }
 
         $this->assertSame(0, DB::table('task_histories')->where('created_at', '>', $now->format('Y-m-d H:i:s'))->count(), "{$label} 履歴の日時");
+
+        // T-E12：取消の組は PRJ-SEED-0011 の1組だけ。同じ計上日で、合計は 0
+        $reversals = BudgetActual::query()->whereNotNull('reverses_id')->with(['reverses', 'project'])->get();
+        $this->assertCount(1, $reversals, "{$label} 取消の組");
+        $reversal = $reversals->first();
+        $this->assertSame('PRJ-SEED-0011', $reversal->project->project_code, $label);
+        $this->assertSame($reversal->reverses->applied_on->toDateString(), $reversal->applied_on->toDateString(), "{$label} 取消の計上日");
+        $this->assertEqualsWithDelta(0, (float) $reversal->amount + (float) $reversal->reverses->amount, 0.001, "{$label} 取消の金額");
+        $this->assertSame(0, BudgetActual::query()->where('created_at', '>', $now->format('Y-m-d H:i:s'))->count(), "{$label} 明細の登録日時");
 
         // T-S6：状態を確認するためのタスクがそろっている
         $tasks = ProjectWorkItem::query()->get();

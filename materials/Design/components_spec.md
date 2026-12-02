@@ -58,7 +58,7 @@ interface AuthenticatedLayoutProps {
 - セクション「申請・承認」配下: 新規申請 / 承認待ち一覧(バッジ) / **申請状況一覧**（`/projects?tab=approval`）
 - セクション「開発管理」: **開発進捗一覧**（`/projects?tab=dev`） / タスク一覧(dim表示・課題2ラベル)
 - セクション「予算管理」: **予算状況一覧**（`/projects?tab=budget`） / ↳ 案件詳細 / ↳ 予算実績入力（深い導線: `/projects/{id}/budget-input`）
-- 予算実績入力表示中は、**予算状況一覧 → ↳案件詳細 → ↳予算実績入力** の3行を `mx-2 overflow-hidden rounded-lg` + セクション色で一体表示（内側行は `insideMergedActive` で継ぎ目なし）
+- 予算実績入力（S-11 の登録のダイアログ。登録の権限がある利用者だけに開く）の表示中は、**予算状況一覧 → ↳案件詳細 → ↳予算実績入力** の3行を `mx-2 overflow-hidden rounded-lg` + セクション色で一体表示（内側行は `insideMergedActive` で継ぎ目なし）。行の名称は、ダイアログの題（「実績の登録」）に合わせて変えていない
 - セクション下部（Context `variant=null`）: 通知(バッジ `#E60013`) / マニュアル / プロフィール / ログアウト — `text-[#6C757D]`・hover `bg-gray-100`・アクティブは `border-[#106EBE]` + `bg-gray-100`
 - 最下部: ユーザーカード（アバター `#E60013`、氏名 `#212429`、**1行目** `ロール日本語 / 部門名` `#6C757D`、**2行目** ロールの役割説明 `#8A93A0`・`text-[10px]`）
 
@@ -188,6 +188,57 @@ interface KpiCardProps {
 **配置**: `resources/js/Components/Dashboard/BudgetAlertList.tsx`
 **項目**: 案件名 / 消費率 / 消費率バー / 部門 / 実績・予算
 **遷移**: 行のクリックで `projects/{id}?detailTab=budget`
+
+---
+
+## 1.6 予算タブ コンポーネント（S-04）
+
+2026-12-02 追加。設計は `materials/Design/budget-actuals/07-actual-entries.md` の7章。
+
+### BudgetActualsPanel
+**役割**: 案件詳細の予算タブの内容（予算情報、費目別の内訳、実績明細の表）。承認済みの案件だけに表示する。
+**配置**: `resources/js/Components/Budget/BudgetActualsPanel.tsx`（`Pages/Projects/Show.tsx` の予算タブから使う）
+**Props**:
+```ts
+interface BudgetActualsPanelProps {
+  project: BudgetProjectSummary;          // 確定予算・実績合計・承認日など
+  entries: BudgetActualEntry[];           // 実績明細（計上日の新しい順、同じ日は登録の新しい順）
+  categoryOptions: BudgetCategoryOption[]; // 費目の値と表示名（props の budgetCategoryOptions）
+  canUpdateBudget: boolean;               // 「実績を登録」の表示
+  onRegister: () => void;                 // 登録のダイアログを開く
+}
+```
+**構成**:
+- 左の列（幅 264px）
+  - **予算情報**: 確定予算 / 実績合計 / 残額 / 消費率（バー。色分けは S-03c と同じ4段階）。「実績を登録」ボタン（`canUpdateBudget` が偽なら表示しない）
+  - **費目別の内訳**: 外注費・ライセンス費・機材費・その他の金額、構成比、バー。未分類は金額が 0 でない場合だけ表示する
+- 右の列: **実績明細**
+  - 見出しに件数と合計。「費目：すべて」のセレクトで絞り込む（画面の中で絞り込み、サーバーには問い合わせない）
+  - 登録・取消の完了メッセージ（flash の `success`）は、見出しの行に小さなバッジで表示する。予算タブを開く前に出ていたメッセージは表示しない
+  - 表の列: 計上日 / 費目（チップ）/ 摘要 / 金額 / 発生元（手入力・会計連携）/ 登録者 / 操作
+  - 操作: `canReverse` が真の明細は「取消」ボタン（`BudgetActualReverseDialog` を開く）。取り消された明細は「取消済み」と表示し、文字を薄く、金額に取り消し線を付ける。取消の明細は金額を負の値で赤く表示する
+  - 明細がない場合は「実績はまだ登録されていません」、絞り込みで0件の場合は「この費目の明細はありません」
+  - 表は、表示領域の下端までの高さを上限にし（幅 1024px 以上、高さ 660px 以上の場合）、収まらない行は表の枠の中だけを縦にスクロールする。見出しの行は固定する
+- 幅 1024px 未満では、左右の列を縦に積む
+
+### budgetActuals.ts（型と表示の共通定義）
+**配置**: `resources/js/lib/budgetActuals.ts`
+**内容**: 型（`BudgetActualCategory`、`BudgetCategoryOption`、`BudgetActualEntry`、`BudgetProjectSummary`）、費目の色（`CATEGORY_STYLE`。外注費=sky、ライセンス費=violet、機材費=emerald、その他=gray、未分類=破線の枠）、金額・日付の表示（`formatYen`、`formatSignedAmount`、`formatDate`）、消費率と色（`consumptionRate`、`consumptionTone`）、上限の倍数（`TOTAL_LIMIT_MULTIPLIER = 2`）、摘要の最大文字数（`DESCRIPTION_MAX = 100`）。上限と最大文字数は、サーバーの `BudgetActualService`・`StoreBudgetActualRequest` と同じ値にする
+```ts
+interface BudgetActualEntry {
+  id: number;
+  appliedOn: string;                 // 計上日（YYYY-MM-DD）
+  amount: number;                    // 取消の明細は負の値
+  category: BudgetActualCategory | null; // null は未分類
+  description: string | null;
+  source: 'manual' | 'accounting';
+  createdBy: string | null;
+  createdAt: string | null;
+  reversesId: number | null;         // 取消の明細の場合、元の明細の id
+  isReversed: boolean;               // 取り消された明細か
+  canReverse: boolean;               // この利用者が取り消せるか
+}
+```
 
 ---
 
@@ -808,98 +859,80 @@ interface ProjectTaskDialogProps {
 - **4 値は PoC の標準**。課題の「+α」との対応関係はプレゼン用ラベルであり、実装の状態機械は上記 4 値のみ
 
 ### BudgetActualDialog（S-11）
-**役割**: 予算実績入力モーダル（案件詳細予算タブ上で表示）。
+**役割**: 実績の登録のダイアログ（題「実績の登録」）。支出1件を、支出額・計上日・費目・摘要で登録する。2026-12-02 に作り直した（設計は `materials/Design/budget-actuals/07-actual-entries.md` の7.2）。
 **配置**: `resources/js/Components/Modals/BudgetActualDialog.tsx`
-**使用モック**: S-11
+**使用モック**: S-11（`mockups/s11_policy.md` にモックとの差異をまとめた）
 **表示コンテキスト**:
-- 実体は `Projects/Show.tsx`（`detailTab=budget`）上のモーダル表示
+- 実体は `Projects/Show.tsx`（`detailTab=budget`）上のモーダル表示。予算タブの「実績を登録」で開く
 - 深い導線 `/projects/{id}/budget-input` は `projects.show?detailTab=budget&budgetInput=1` へリダイレクトし、モーダルを開いた状態にする
 - サイドバーは案件詳細の子階層として3行 merged ハイライト
-- 主担当（または同部門の部門管理者）のみ操作可。`BudgetController::canUpdateBudget` で制御
+- 主担当、または同じ部門の部門管理者のみ操作可（`ProjectPolicy::updateBudget`。画面には `canUpdateBudget` で渡す）。権限がない場合、`Show.tsx` はこのダイアログを描画しない
 
-> **実装方式の切替**：課題1（PoC・実装対象）は **上書き方式**、課題2（将来拡張）は **追加方式**。  
-> 詳細は `mockups/s11_policy.md` および `materials/Design/er_diagram.md §予算管理` を参照。
-
-#### 課題1 版 Props（上書き方式・PoC 実装対象）
+**Props（実装準拠）**:
 
 ```ts
 interface BudgetActualDialogProps {
   open: boolean;
   onClose: () => void;
-  source?: 'show-budget' | 'budget-input';
-  project: {
-    id: number;
-    title: string;
-    primaryAssignee: string | null;
-    budgetAmount: number | null; // 確定予算
-    actualAmount: number | null; // 現在実績（この値を上書き）
-  };
+  project: BudgetProjectSummary;          // resources/js/lib/budgetActuals.ts
+  categoryOptions: BudgetCategoryOption[]; // 費目の値と表示名
+}
+
+interface BudgetProjectSummary {
+  id: number;
+  title: string;
+  projectCode: string | null;
+  primaryAssignee: string | null;
+  budgetAmount: number | null; // 確定予算
+  actualAmount: number | null; // 現在の実績合計
+  approvedOn: string | null;   // 計上日の下限（承認日、YYYY-MM-DD）
 }
 ```
 
-**構成セクション（課題1・簡易版、上から順）**:
-1. ヘッダー（案件コード + タイトル + 主担当バッジ）
-2. 現状サマリー（読み取り専用 4 カード）
-   - 確定予算 / 現在実績 / 残予算 / 消費率
-3. 入力フォーム
-   - 実績額（円、`AmountInput`、初期値 = 現在の `actualAmount`）
-4. 更新プレビュー（リアルタイム）
-   - 新実績 / 新残予算 / 新消費率
-   - before → after の消費率バー
-5. 閾値ガイダンス（「86% で注意、100% で超過」）
+送信はダイアログの中で Inertia の `useForm` により `POST /projects/{id}/budget-actuals`（`projects.budget-actuals.store`）に行う。送る値は `amount`（整数）、`applied_on`、`category`、`description`。
 
-#### 課題2 版 Props（追加方式・将来拡張）
+**構成セクション（上から順）**:
+1. ヘッダー（案件コード / 案件名、coins アイコン + 「実績の登録」）
+2. 現状サマリー（読み取り専用 4 カード）: 確定予算 / 実績合計 / 残額 / 消費率
+3. 入力フォーム（すべて必須）
+   - 支出額（円）: 右寄せ mono、3桁ごとの区切り
+   - 計上日: date input。初期値は当日。選べる範囲は承認日から当日まで。項目名の横に「YYYY/MM/DD（承認日）から本日まで」
+   - 費目: 4つのボタン（外注費 / ライセンス費 / 機材費 / その他）から1つを選ぶ。初期状態は未選択
+   - 摘要: 100 文字以内。項目名の横に文字数（n / 100 文字）
+4. 登録後の状態（入力に合わせて更新）: 実績合計・残額・消費率の変更前 → 変更後と、変更前・変更後の消費率バー。登録後の合計が確定予算の2倍を超える場合は警告を表示する
+5. フッター: 「キャンセル」「登録」。必須の項目がそろい、上限を超えないときだけ「登録」を押せる
 
+**挙動**:
+- サーバーの入力エラーは、各項目の下に表示する
+- 登録に成功するとダイアログを閉じ、予算タブの実績明細の見出しの行に「実績を登録しました。」と表示する
+- 目標の表示領域（1536×695）で、ダイアログの中がスクロールしない高さに収める
+
+### BudgetActualReverseDialog（取消の確認）
+**役割**: 実績明細の取消の確認（題「実績の取消」）。反対の金額の明細を登録する。2026-12-02 追加（設計は `07-actual-entries.md` の7.3）。
+**配置**: `resources/js/Components/Modals/BudgetActualReverseDialog.tsx`（`BudgetActualsPanel` から開く）
+**Props**:
 ```ts
-type BudgetCategory = 'outsourcing' | 'license' | 'equipment' | 'other';
-
-interface BudgetActualDialogPropsV2 {
-  open: boolean;
+interface BudgetActualReverseDialogProps {
+  projectId: number;
+  entry: BudgetActualEntry | null; // 取り消す明細。null のときは閉じている
+  categoryOptions: BudgetCategoryOption[];
   onClose: () => void;
-  project: {
-    id: number;
-    code: string;
-    title: string;
-    budgetAmount: number;
-    actualAmount: number;
-    primaryAssignee: { id: number; name: string; avatarUrl?: string };
-  };
-  canEdit: boolean;
-  histories: BudgetActualHistory[];   // 直近の budget_actuals（UI は最大5件表示）
-  onSubmit: (payload: {
-    incrementAmount: number;          // 今回の追加支出額（0 超）
-    category: BudgetCategory;
-    purpose: string;
-    appliedOn: string;                // yyyy-mm-dd（未来日不可）
-    note?: string;
-  }) => void;
 }
 ```
+**構成**: 説明文「反対の金額の明細を登録します。元の明細は残ります。」、対象の明細（計上日 / 費目 / 摘要 / 金額）、フッター「キャンセル」「取り消す」（`destructive`）
+**挙動**: 「取り消す」で `POST /projects/{id}/budget-actuals/{budgetActual}/reverse`（`projects.budget-actuals.reverse`）。成功すると閉じて「実績を取り消しました。」と表示する。取り消せない場合のエラー（`entry`）は、ダイアログの中に表示する
 
-**課題2 の追加セクション**:
-- カテゴリチップ（外注費 / ライセンス / 機材費 / その他）
-- 用途・適用日・メモの入力欄
-- 過去の入力履歴（折りたたみ・直近5件）
-
-**設計ルール（重要）**:
-- 課題1 は `projects.actual_amount` の上書き。要件「案件単位の総額で可」を最小構成で満たす
-- 課題1 でも更新監査のため、`project_budget_histories` に `actual_amount` の更新前後・更新者・更新日時を保存し、S-04 履歴タブへ表示する
-- 課題2 は `budget_actuals` テーブル INSERT で監査証跡・内訳分析・誤入力耐性を獲得
-- `AmountInput`、サマリー 4 カード、Before/After プレビューは課題1/2 で共通部品化
-- 保存時は変更履歴に記録される前提で文言を表示する（課題2 で実装）
-- カテゴリ chip selector は将来集計を見据えてマスター化する（課題2）
-
+**設計ルール**:
+- 明細は編集・削除しない。訂正は `BudgetActualReverseDialog` による取消で行う
+- 登録と取消のたびに、`project_budget_histories` に変更前と変更後の累計額を記録し、S-04 履歴タブに「予算実績を更新」として表示する
+- 費目の選択肢と表示名は、props の `budgetCategoryOptions`（`App\Enums\BudgetActualCategory::options()`）で受け取る。色は `CATEGORY_STYLE` にまとめ、予算タブの内訳・表と同じ色を使う
+- 上限（確定予算の2倍）と摘要の最大文字数は、サーバーと同じ値を `budgetActuals.ts` に定義する。合計に対する上限の最終判定はサーバーで行う
 
 **消費率表示の整合**:
-- 消費率の色分けは S-03c のルールと統一する
+- 消費率の色分けは S-03c のルールと統一する（`consumptionTone`）
 - 例: 42% → 57.8% は safe（緑のまま）
-- 注意閾値と超過閾値を注記（86% で注意、100% 超で超過）
 
-**実装メモ（判断理由）**:
-- 課題1 は最小要件を満たす最短実装を優先。`budget_actuals` テーブルを作らず、1 カラム更新で完了
-- 追加方式（課題2）は誤操作耐性と監査証跡の両面で有利。課題2 昇格時は DB マイグレーション 1 本で対応可
-- Before/After プレビューを保存前に見せることで、入力ミスを減らす（課題1 から提供）
-- 履歴を同モーダル内に置くことで、確認のための画面往復を減らす（課題2）
+**以前の版**: 2026-12-02 の変更前は、累計額（`actual_amount`）を1つの入力欄で受け取り、`PUT /projects/{id}/budget` に送っていた（Props に `source?: 'show-budget' | 'budget-input'` があった）。累計額の入力は廃止し、`source` の Props と `Pages/Projects/BudgetInput.tsx`（どのルートからも表示されていなかったページ）は削除した。
 
 ---
 
@@ -1001,4 +1034,5 @@ shadcn/ui 経由で `sonner` を導入し、成功・エラー通知に使う。
 - 2026-05-08: S-02 ダッシュボードの実装部品（`KpiCard` / `DeptProgressChart` / `BudgetTrendChart` / `BudgetAlertTable`）を追加。サイドバー「予算管理」に `ダッシュボード` 導線を追加。
 - 2026-05-08: 課題1の予算実績更新で `project_budget_histories` を記録し、S-04 の履歴タブへ「予算実績を更新」イベントとして表示する仕様を追記。
 - 2026-09-14: ゲスト向け「このアプリについて」を単一の縦スクロールページへ変更し、`AboutPage` の構成・認証別 CTA・ManualIndex との切り替え・アクセシビリティ方針を追記。
+- 2026-12-02: 実績明細の登録と取消（`budget-actuals/07-actual-entries.md`）に合わせて、`BudgetActualDialog` を実装の Props に改め、`BudgetActualsPanel`（予算タブ）、`budgetActuals.ts`、`BudgetActualReverseDialog`（取消の確認）を追加。累計額の入力と `source` の Props の記述を削除。
 /**更新完了**/

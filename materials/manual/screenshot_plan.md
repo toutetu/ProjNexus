@@ -37,7 +37,7 @@
 - 保存先：`materials/manual/images/`
 - フォーマット：PNG（透過不要）
 - 個人情報・本物の社外情報は写さない（シード値のみ）
-- **自動一括再撮影**: `php artisan migrate:fresh --seed` と `php artisan serve`（`http://127.0.0.1:8000`）後、`npx playwright install chromium`（初回のみ）→ `node materials/manual/capture/capture-manual-screens.mjs` で #01〜#44 を `materials/manual/images/` に再生成（#01〜#14 は 1440×1024 等倍、#15〜#44 は 1280×900 の 2 倍）。案件 ID は `materials/manual/capture/manual-screenshot-bootstrap.php` がシードの `project_code` から解決し、#15 以降の撮影前に未読通知・開発タブ期限色用のデータを整えます。サーバーの URL は `BASE_URL`、インストール済みのブラウザを使う場合は `PLAYWRIGHT_CHANNEL=msedge` などで指定できます。撮影後、#04・#14・#24・#25 は `public/portfolio/assets/` にもコピーします。案件一覧の画像は、表示件数の既定（1ページ5件）で撮ります。撮影の途中でデータが変わるため、撮り直すときは毎回 `migrate:fresh --seed` からやり直します。
+- **自動一括再撮影**: `php artisan migrate:fresh --seed` と `php artisan serve`（`http://127.0.0.1:8000`）後、`npx playwright install chromium`（初回のみ）→ `node materials/manual/capture/capture-manual-screens.mjs` で #01〜#44 を `materials/manual/images/` に再生成（#01〜#14 は 1440×1024 等倍、#15〜#44 は 1280×900 の 2 倍）。案件 ID は `materials/manual/capture/manual-screenshot-bootstrap.php` がシードの `project_code` から解決し、#15 以降の撮影前に未読通知・開発タブ期限色用のデータを整えます。サーバーの URL は `BASE_URL`、インストール済みのブラウザを使う場合は `PLAYWRIGHT_CHANNEL=msedge` などで指定できます。撮影後、#04・#14・#24・#25 は `public/portfolio/assets/` にもコピーします。案件一覧の画像は、表示件数の既定（1ページ5件）で撮ります。撮影の途中でデータが変わるため、撮り直すときは毎回 `migrate:fresh --seed` からやり直します。一部の画像だけを撮り直す場合は、`CAPTURE_ONLY=07_projects_show_budget.png,23_budget_modal.png` のように、保存する画像のファイル名をカンマ区切りで指定します。撮影の手順はすべて実行し、指定した画像だけを保存します（データの状態を、すべて撮るときと同じにするため）。
 
 ---
 
@@ -55,7 +55,8 @@
 | 20 | approval_dialog.png | 承認モーダル | dept | 部門承認待ち案件の `/projects/{id}` | 案件詳細 →「承認」ボタン →コメント欄つきモーダル | 詳細版 §5.2 |
 | 21 | rejection_dialog.png | 却下モーダル | dept | 同上 | 「却下」ボタン → コメント必須注意のモーダル | 詳細版 §5.2 |
 | 22 | task_modal.png | タスク作成モーダル（S-10） | applicant | 承認済案件の `/projects/{id}?detailTab=tasks` | 「タスク追加」ボタンで開いたモーダル（種類・優先度・進捗率・担当者・確認者・期日を含む） | 詳細版 §4.5 |
-| 23 | budget_modal.png | 予算実績モーダル（S-11） | applicant | 承認済案件の `/projects/{id}?detailTab=budget` | 「実績を入力」ボタンで開いた金額入力モーダル | 詳細版 §4.9 |
+| 23 | budget_modal.png | 実績の登録ダイアログ（S-11） | applicant | 承認済案件（`PRJ-SEED-0011`）の `/projects/{id}?detailTab=budget` | 「実績を登録」ボタンで開き、支出額・費目・摘要に入力例を入れた状態（登録はしない） | 詳細版 §4.9 |
+| 23a | budget_reverse_dialog.png | 実績の取消の確認 | applicant | 同上 | 実績明細の先頭の行の「取消」で開いた確認のダイアログ（取り消さずにキャンセル） | 詳細版 §4.9 |
 | 24 | member_tasks_board.png | タスク一覧 カンバン（S-14） | applicant | `/member-tasks?view=board` | 4列（未着手／進行中／確認待ち／完了）にカードが並ぶ画面全体 | 詳細版 §4.6・§4.7 |
 | 25 | member_tasks_members.png | タスク一覧 メンバー別（S-14） | dept | `/member-tasks?view=members` | 部門メンバー × タスクのマトリクス、KPI バー | 詳細版 §4.6 |
 | 26 | member_tasks_list.png | タスク一覧 一覧（S-14） | applicant | `/member-tasks?view=list` | 表形式（タイトル・種類・優先度・進捗・担当・確認者・期日） | 詳細版 §4.6 |
@@ -164,7 +165,7 @@ materials/manual/screenshot_plan.md の §2 を参照してください。
 | 詳細版 §4.6 タスク一覧 | 24・25・26・39 |
 | 詳細版 §4.7 ライフサイクル | 24 member_tasks_board（DnD 説明用） |
 | 詳細版 §4.8 コメント・履歴 | 27 task_comments + 40 task_history_expand |
-| 詳細版 §4.9 予算実績 | 23 budget_modal |
+| 詳細版 §4.9 実績の登録・取消 | 07 projects_show_budget + 23 budget_modal + 23a budget_reverse_dialog |
 | 詳細版 §5.1 部門承認待ち | 28 sidebar_dept_manager + 29 projects_approval_pending_dept |
 | 詳細版 §5.2 承認・却下 | 20 approval_dialog + 21 rejection_dialog |
 | 詳細版 §5.3 本部直行 | 31 hq_direct_badge + 41 projects_create_dept_manager |

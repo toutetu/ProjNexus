@@ -2,6 +2,8 @@
 
 作成日: 2026-12-01 / 版: 0.2 / 状態: 実装済み（2026-12-01）
 
+2026-12-02 に、[07 追補：支出明細の管理](07-actual-entries.md) で、費目と取消元の列の追加と、累計額の入力の廃止（明細を1件ずつ登録する形への変更）を行った。この資料の本文は 2026-12-01 時点の設計のまま残し、変更した箇所に注記を付けた。
+
 ## 1. 設計の目的
 
 - 実績を「いつ・いくら・どこから」の単位で記録し、月別に集計できるようにする。
@@ -70,6 +72,8 @@ flowchart TD
   T --> L[予算一覧・案件詳細]
 ```
 
+> 注記（2026-12-02）：実績入力画面は、累計額の入力から、明細を1件ずつ登録する画面（支出額、計上日、費目、摘要）に改めた。取消も同じサービスを通る（[07](07-actual-entries.md) の6章、7章）。
+
 ## 4. `budget_actuals`
 
 | カラム | 型 | NULL | 既定値 | 説明 |
@@ -84,6 +88,15 @@ flowchart TD
 | `created_by` | bigint unsigned | 可 | NULL | 登録した利用者。`users.id` を参照。会計連携は NULL |
 | `created_at` | timestamp | 可 | | 登録日時 |
 | `updated_at` | timestamp | 可 | | 更新日時 |
+
+> 注記（2026-12-02）：[07](07-actual-entries.md) の5.1 で、次の2列を追加した（migration `2026_12_03_100000_add_category_and_reversal_to_budget_actuals_table`。既存の行は2列とも NULL）。
+>
+> | カラム | 型 | NULL | 既定値 | 説明 |
+> |---|---|---|---|---|
+> | `category` | varchar(20) | 可 | NULL | 費目（`outsourcing`、`license`、`equipment`、`other`）。NULL は未分類 |
+> | `reverses_id` | bigint unsigned | 可 | NULL | 取消の明細の場合に、取り消した元の明細の `id` |
+>
+> `reverses_id` は `budget_actuals.id` を参照する外部キー（元の明細の削除時は NULL）で、一意制約を持つ。画面から登録する摘要（`description`）は 100 文字以内とした。
 
 ### 4.1 インデックスと制約
 
@@ -104,6 +117,8 @@ flowchart TD
 | `category`（外注費などの費目）、`memo` | 今回は追加しない。支出明細の入力画面を作るときに追加する |
 | `created_by` | 同じ。NULL を認める点を追加 |
 | （記載なし）| `source`、`external_id` を追加。会計連携のため |
+
+> 注記（2026-12-02）：`category` は [07](07-actual-entries.md) で追加した。区分は外注費、ライセンス費、機材費、その他の4つ（`App\Enums\BudgetActualCategory`）。`memo` は、摘要で足りるため追加しない。
 
 ## 5. 区分値 `source`
 
@@ -126,6 +141,8 @@ DB の型は varchar とし、値は PHP の enum（`App\Enums\BudgetActualSourc
 | I4 | 手入力の明細の `applied_on` は、登録した日以前である |
 | I5 | `budget_actuals` への登録・更新・削除は、`BudgetActualService` だけが行う（シーダーと移行処理を除く）|
 
+> 注記（2026-12-02）：[07](07-actual-entries.md) の5.3 で、I6〜I11 を加えた。画面から登録する明細の条件（I6）、取消の条件（I7〜I9）、登録と取消の後の合計の範囲（0 円以上、確定予算の2倍以下。I10）、計上日の範囲（承認日以降、登録した日以前。I11）である。I1〜I5 は維持している。
+
 ## 7. `projects.actual_amount` の位置づけ
 
 - 明細の合計を保存する列とする。値の正は明細であり、この列はいつでも明細から再計算できる。
@@ -141,6 +158,8 @@ DB の型は varchar とし、値は PHP の enum（`App\Enums\BudgetActualSourc
 
 履歴テーブルの構造は変更しない。会計連携による変更を履歴に残すかどうかは、連携の設計で決める。
 
+> 注記（2026-12-02）：累計額の入力の廃止後は、明細の登録と取消のたびに、変更前と変更後の累計額を1件記録する（[07](07-actual-entries.md) の6.1）。履歴タブの表示（「予算実績を更新」）は変えていない。
+
 ## 9. `BudgetActualService`
 
 ### 9.1 入口
@@ -150,6 +169,8 @@ DB の型は varchar とし、値は PHP の enum（`App\Enums\BudgetActualSourc
 | `recordManualTotal(Project $project, int $newTotal, User $actor): ?BudgetActual` | 累計額の手入力を、差額の明細として登録する。差額が 0 のときは何もせず NULL を返す | 実装する |
 | `recalculate(Project $project): void` | 明細の合計を `projects.actual_amount` に書き込む | 実装する |
 | `upsertExternal(...)` | 発生元の識別子で明細を追加・更新する | 将来（[04](04-accounting-integration.md)）|
+
+> 注記（2026-12-02）：`recordManualTotal` は削除し、`recordEntry`（明細を1件登録する）と `reverseEntry`（反対の金額の明細を登録して取り消す）を追加した。どちらも案件の行をロックし、合計の書き込みと変更履歴の記録を同じトランザクションで行う（[07](07-actual-entries.md) の6.1）。9.2 は、削除前の処理の記録として残す。
 
 ### 9.2 `recordManualTotal` の処理
 
@@ -182,6 +203,8 @@ DB の型は varchar とし、値は PHP の enum（`App\Enums\BudgetActualSourc
 - 累計額の範囲（0 以上、予算額の2倍以下、整数）は、現行どおり `BudgetController` のバリデーションで検査する。
 - サービスは、案件の状態（I3）と差額の有無だけを検査する。
 
+> 注記（2026-12-02）：入力の検査は `StoreBudgetActualRequest` に移した（支出額、計上日、費目、摘要。[07](07-actual-entries.md) の6.3）。サービスは、案件の状態（I3）に加え、合計の範囲（I10）、計上日の範囲（I11）、取消の条件（I8、I9）を検査し、規則に反する場合は `App\Exceptions\BudgetActualRuleException` を送出する。
+
 ## 10. 実績入力（`BudgetController`）の変更
 
 | 項目 | 現行 | 変更後 |
@@ -192,6 +215,8 @@ DB の型は varchar とし、値は PHP の enum（`App\Enums\BudgetActualSourc
 | 画面の遷移とメッセージ | 「予算実績を更新しました。」 | 変更なし |
 
 画面（`BudgetActualDialog.tsx`）は変更しない。
+
+> 注記（2026-12-02）：累計額の入力（`PUT /projects/{project}/budget`、`projects.budget.update`、`BudgetController::update`）は廃止した。代わりに、明細の登録（`POST /projects/{project}/budget-actuals`）と取消（`POST /projects/{project}/budget-actuals/{budgetActual}/reverse`）を追加した。権限の判定は `ProjectPolicy::updateBudget` に移した（条件は変えていない）。画面（`BudgetActualDialog.tsx`）は作り直し、完了のメッセージは「実績を登録しました。」「実績を取り消しました。」とした（[07](07-actual-entries.md) の6章、7章）。
 
 ## 11. 既存データの移行
 
@@ -220,6 +245,8 @@ DB の型は varchar とし、値は PHP の enum（`App\Enums\BudgetActualSourc
 | `App\Enums\BudgetActualSource` | `Manual`、`Accounting`。表示名を返す `label()` |
 | `App\Models\Project` | `budgetActuals()` を追加する |
 
+> 注記（2026-12-02）：`BudgetActual` は、`category` を `App\Enums\BudgetActualCategory`（`label()` で表示名を返す）に変換し、取消元の明細 `reverses()` と、取消の明細 `reversal()` のリレーションを持つ（[07](07-actual-entries.md) の5章）。
+
 ## 13. 削除時の動作
 
 | 操作 | 明細 |
@@ -227,6 +254,8 @@ DB の型は varchar とし、値は PHP の enum（`App\Enums\BudgetActualSourc
 | 案件の削除（下書きの削除、シーダーの再投入）| 外部キーにより削除される |
 | 利用者の削除 | 明細は残り、`created_by` が NULL になる |
 | 明細だけの削除 | 画面からは行えない。訂正は負の明細で行う |
+
+> 注記（2026-12-02）：画面からの訂正は、明細の取消（反対の金額の明細を追加し、`reverses_id` で元の明細を指す）で行う。取消の組を含む案件を削除した場合も、明細はすべて削除される（[07](07-actual-entries.md) の T-E10）。
 
 ## 14. テスト観点
 
@@ -241,6 +270,8 @@ DB の型は varchar とし、値は PHP の enum（`App\Enums\BudgetActualSourc
 | T-D7 | 案件を削除すると明細も削除される |
 | T-D8 | 移行：11章の3つの例で、作成される明細と合計が表のとおりになる |
 | T-D9 | 既存の実績入力のテスト（権限、バリデーション、遷移）が変更後も成功する |
+
+> 注記（2026-12-02）：累計額の入力の廃止に伴い、T-D1〜T-D4 と T-D9 は、[07](07-actual-entries.md) の T-E1〜T-E7 に置き換えた。T-D5〜T-D8 は維持している。
 
 ## 15. 実装時の確認事項
 
