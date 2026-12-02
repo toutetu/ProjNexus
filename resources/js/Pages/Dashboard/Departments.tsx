@@ -12,10 +12,18 @@ import {
 } from '@/Components/Dashboard/AnalysisTables';
 import DeptBudgetBars from '@/Components/Dashboard/DeptBudgetBars';
 import ProjectBudgetBars from '@/Components/Dashboard/ProjectBudgetBars';
+import {
+    ANALYSIS_BODY,
+    ANALYSIS_CHART_CARD,
+    ANALYSIS_FILTER_BAR,
+    ANALYSIS_PAGE,
+    ANALYSIS_TABLE_CARD,
+} from '@/Components/Dashboard/analysisLayout';
 import { formatYen } from '@/Components/Dashboard/budgetChartStyle';
 import EmptyState from '@/Components/EmptyState';
 import { Button } from '@/Components/ui/button';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
 
 interface DepartmentsProps {
@@ -81,55 +89,50 @@ export default function DashboardDepartments({
                 { label: 'ダッシュボード', href: route('dashboard'), icon: LayoutDashboard },
                 { label: '部門別分析' },
             ]}
+            fitScreen
+            pageSubtitle={`集計期間（承認日）：${period.label}　対象：${scopeLabel}`}
         >
             <Head title="部門別分析" />
 
-            <div className="mb-4">
-                <h1 className="text-2xl font-bold text-brand-dark">部門別分析</h1>
-                <p className="mt-1 text-sm text-brand-muted">
-                    集計期間（承認日）：{period.label}　対象：{scopeLabel}
-                </p>
-            </div>
-
-            <div className="mb-4 flex flex-wrap items-start gap-2 rounded-lg border border-brand-border bg-white p-3 shadow-sm">
-                <PeriodFilter
-                    label="集計期間"
-                    preset={period.preset}
-                    from={period.from}
-                    to={period.to}
-                    options={periodOptions}
-                    maxMonth={currentMonth}
-                    error={errors.from ?? errors.to}
-                    onChange={(value) => visit({ period: value })}
-                />
-                <FilterSelect
-                    label="状況"
-                    value={filters.state ?? ''}
-                    allLabel="すべて"
-                    options={STATE_OPTIONS}
-                    onChange={(value) => visit({ state: value || null })}
-                />
-                {departmentOptions.length > 0 && (
-                    <FilterSelect
-                        label="部門"
-                        value={filters.department ?? ''}
-                        allLabel="すべて"
-                        options={departmentOptions}
-                        onChange={(value) => visit({ department: value || null })}
+            <div className={ANALYSIS_PAGE}>
+                <div className={ANALYSIS_FILTER_BAR}>
+                    <PeriodFilter
+                        label="集計期間"
+                        preset={period.preset}
+                        from={period.from}
+                        to={period.to}
+                        options={periodOptions}
+                        maxMonth={currentMonth}
+                        error={errors.from ?? errors.to}
+                        onChange={(value) => visit({ period: value })}
                     />
-                )}
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="ml-auto"
-                    onClick={() => router.get(route('dashboard.departments'))}
-                >
-                    クリア
-                </Button>
-            </div>
+                    <FilterSelect
+                        label="状況"
+                        value={filters.state ?? ''}
+                        allLabel="すべて"
+                        options={STATE_OPTIONS}
+                        onChange={(value) => visit({ state: value || null })}
+                    />
+                    {departmentOptions.length > 0 && (
+                        <FilterSelect
+                            label="部門"
+                            value={filters.department ?? ''}
+                            allLabel="すべて"
+                            options={departmentOptions}
+                            onChange={(value) => visit({ department: value || null })}
+                        />
+                    )}
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="ml-auto"
+                        onClick={() => router.get(route('dashboard.departments'))}
+                    >
+                        クリア
+                    </Button>
+                </div>
 
-            <div className="mb-4">
                 <AnalysisSummaryCards
                     items={[
                         { label: '対象案件数', value: String(summary.count), unit: '件' },
@@ -138,57 +141,63 @@ export default function DashboardDepartments({
                         { label: '消費率', value: summary.rate.toFixed(1), unit: '%', danger: summary.rate > 100 },
                     ]}
                 />
-            </div>
 
-            {isEmpty ? (
-                <EmptyState icon={BarChart3} title="条件に合う承認済み案件がありません" />
-            ) : mode === 'departments' ? (
-                <>
-                    <section className="mb-4 rounded-lg border border-brand-border bg-white p-5 shadow-sm">
-                        <h2 className="text-lg font-semibold text-brand-dark">部門別 予算と実績</h2>
-                        <p className="mb-3 mt-0.5 text-xs text-brand-muted">
-                            全部門の承認済み案件の合計（万円）。
-                            {departmentOptions.length > 0 && '案件別の内訳を表示できる部門は、棒または表の行をクリックすると内訳に移ります。'}
-                        </p>
-                        <DeptBudgetBars
-                            data={rows as DepartmentAnalysisRow[]}
-                            onSelect={(item) => item.id !== undefined && visit({ department: String(item.id) })}
-                            heightClass="h-[280px]"
-                        />
-                    </section>
-                    <section className="rounded-lg border border-brand-border bg-white p-5 shadow-sm">
-                        <DepartmentTable
-                            rows={rows as DepartmentAnalysisRow[]}
-                            summary={summary}
-                            onSelect={(row) => visit({ department: String(row.id) })}
-                        />
-                    </section>
-                </>
-            ) : (
-                <>
-                    <section className="mb-4 rounded-lg border border-brand-border bg-white p-5 shadow-sm">
-                        <div className="flex items-start justify-between gap-2">
-                            <div>
-                                <h2 className="text-lg font-semibold text-brand-dark">案件別 予算と実績（{scopeLabel}）</h2>
-                                <p className="mb-3 mt-0.5 text-xs text-brand-muted">承認済み案件の予算と実績（万円）</p>
-                            </div>
-                            {canGoBack && (
-                                <button
-                                    type="button"
-                                    onClick={() => visit({ department: null })}
-                                    className="shrink-0 text-sm font-medium text-brand-blue hover:underline"
-                                >
-                                    ← 部門別の表示に戻る
-                                </button>
+                {isEmpty ? (
+                    <EmptyState icon={BarChart3} title="条件に合う承認済み案件がありません" />
+                ) : (
+                    <div className={cn(ANALYSIS_BODY, 'lg:grid-cols-[5fr_8fr]')}>
+                        <section className={ANALYSIS_CHART_CARD}>
+                            {mode === 'departments' ? (
+                                <>
+                                    <h2 className="text-lg font-semibold text-brand-dark">部門別 予算と実績</h2>
+                                    <p className="mb-3 mt-0.5 text-xs text-brand-muted">
+                                        全部門の承認済み案件の合計（万円）。
+                                        {departmentOptions.length > 0 &&
+                                            '案件別の内訳を表示できる部門は、棒または表の行をクリックすると内訳に移ります。'}
+                                    </p>
+                                    <DeptBudgetBars
+                                        fill
+                                        data={rows as DepartmentAnalysisRow[]}
+                                        onSelect={(item) => item.id !== undefined && visit({ department: String(item.id) })}
+                                    />
+                                </>
+                            ) : (
+                                <>
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div>
+                                            <h2 className="text-lg font-semibold text-brand-dark">
+                                                案件別 予算と実績（{scopeLabel}）
+                                            </h2>
+                                            <p className="mb-3 mt-0.5 text-xs text-brand-muted">承認済み案件の予算と実績（万円）</p>
+                                        </div>
+                                        {canGoBack && (
+                                            <button
+                                                type="button"
+                                                onClick={() => visit({ department: null })}
+                                                className="shrink-0 text-sm font-medium text-brand-blue hover:underline"
+                                            >
+                                                ← 部門別の表示に戻る
+                                            </button>
+                                        )}
+                                    </div>
+                                    <ProjectBudgetBars fill data={rows as ProjectAnalysisRow[]} />
+                                </>
                             )}
-                        </div>
-                        <ProjectBudgetBars data={rows as ProjectAnalysisRow[]} />
-                    </section>
-                    <section className="rounded-lg border border-brand-border bg-white p-5 shadow-sm">
-                        <ProjectTable rows={rows as ProjectAnalysisRow[]} />
-                    </section>
-                </>
-            )}
+                        </section>
+                        <section className={ANALYSIS_TABLE_CARD}>
+                            {mode === 'departments' ? (
+                                <DepartmentTable
+                                    rows={rows as DepartmentAnalysisRow[]}
+                                    summary={summary}
+                                    onSelect={(row) => visit({ department: String(row.id) })}
+                                />
+                            ) : (
+                                <ProjectTable rows={rows as ProjectAnalysisRow[]} />
+                            )}
+                        </section>
+                    </div>
+                )}
+            </div>
         </AuthenticatedLayout>
     );
 }

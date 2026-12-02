@@ -37,7 +37,7 @@
 - 保存先：`materials/manual/images/`
 - フォーマット：PNG（透過不要）
 - 個人情報・本物の社外情報は写さない（シード値のみ）
-- **自動一括再撮影**: `php artisan migrate:fresh --seed` と `php artisan serve`（`http://127.0.0.1:8000`）後、`npx playwright install chromium`（初回のみ）→ `node materials/manual/capture/capture-manual-screens.mjs` で #01〜#44 を `materials/manual/images/` に再生成（#01〜#14 は 1440×1024 等倍、#15〜#44 は 1280×900 の 2 倍）。案件 ID は `materials/manual/capture/manual-screenshot-bootstrap.php` がシードの `project_code` から解決し、#15 以降の撮影前に未読通知・開発タブ期限色用のデータを整えます。サーバーの URL は `BASE_URL`、インストール済みのブラウザを使う場合は `PLAYWRIGHT_CHANNEL=msedge` などで指定できます。撮影後、#04・#14・#24・#25 は `public/portfolio/assets/` にもコピーします。
+- **自動一括再撮影**: `php artisan migrate:fresh --seed` と `php artisan serve`（`http://127.0.0.1:8000`）後、`npx playwright install chromium`（初回のみ）→ `node materials/manual/capture/capture-manual-screens.mjs` で #01〜#44 を `materials/manual/images/` に再生成（#01〜#14 は 1440×1024 等倍、#15〜#44 は 1280×900 の 2 倍）。案件 ID は `materials/manual/capture/manual-screenshot-bootstrap.php` がシードの `project_code` から解決し、#15 以降の撮影前に未読通知・開発タブ期限色用のデータを整えます。サーバーの URL は `BASE_URL`、インストール済みのブラウザを使う場合は `PLAYWRIGHT_CHANNEL=msedge` などで指定できます。撮影後、#04・#14・#24・#25 は `public/portfolio/assets/` にもコピーします。案件一覧の画像は、表示件数の既定（1ページ5件）で撮ります。撮影の途中でデータが変わるため、撮り直すときは毎回 `migrate:fresh --seed` からやり直します。
 
 ---
 
@@ -66,7 +66,7 @@
 | # | ファイル名 | 撮影画面 | ログイン | URL | 撮影範囲・準備 | 用途 |
 |---|---|---|---|---|---|---|
 | 28 | sidebar_dept_manager.png | 左サイドバー全体 | dept | `/projects?tab=approval` | サイドバー＋「承認待ち」リンク強調 | 詳細版 §3.2・§5.1 |
-| 29 | projects_approval_pending_dept.png | 部門承認待ちフィルタ | dept | `/projects?tab=approval&filter=pending` | 一覧 ＋ ステータスフィルタが「部門承認待ち」になっている状態 | 詳細版 §5.1 |
+| 29 | projects_approval_pending_dept.png | 部門承認待ちフィルタ | dept | `/projects?tab=approval&filter=pending` | 承認待ちプリセットの一覧（ヘッダーの補足の後ろに「承認待ち」バッジ） | 詳細版 §5.1 |
 | 30 | take_back_button.png | 取り戻しボタン | applicant | 自分が出した部門承認待ち案件の `/projects/{id}` | 詳細画面右上「取り戻して下書きに戻す」ボタン周辺をズーム | 詳細版 §4.3 |
 | 31 | hq_direct_badge.png | 「本部直行」バッジ | dept | `/projects/{hqDirectId}` | 本部直行バッジが見える案件詳細（シードでは `PRJ-SEED-0007` 相当） | 詳細版 §5.3 |
 | 32 | resubmission_chain.png | 再申請チェイン表示 | applicant | 再申請後の新案件詳細 `/projects/{newId}` | 詳細画面上部「改訂2回目・再申請チェイン: 元案件 #N」のリンクを含む領域 | 詳細版 §4.4 |
@@ -80,11 +80,11 @@
 
 | # | ファイル名 | 撮影画面 | ログイン | URL | 撮影範囲・準備 | 用途 |
 |---|---|---|---|---|---|---|
-| 38 | dashboard.png | ダッシュボード（S-02） | hq | `/dashboard` | 全体（部門別・月次グラフ、70% 超の案件） | 詳細版 FAQ Q9 補足 |
-| 38a | dashboard_departments.png | 部門別分析（S-02a） | hq | `/dashboard/departments` | 全体（直近12か月。集計カード、部門別グラフ、表） | 詳細版 FAQ Q9 補足 |
-| 38b | dashboard_trend.png | 月次分析（S-02b） | hq | `/dashboard/trend` | 全体（全部門、直近6か月、累計） | 詳細版 FAQ Q9 補足 |
+| 38 | dashboard.png | ダッシュボード（S-02） | hq | `/dashboard` | 表示領域（幅 1536 × 高さ 695。KPI、部門別・月次グラフ、70% 超の案件） | 詳細版 FAQ Q9 補足 |
+| 38a | dashboard_departments.png | 部門別分析（S-02a） | hq | `/dashboard/departments` | 表示領域（幅 1536 × 高さ 695。直近12か月。集計値、部門別グラフ、表） | 詳細版 FAQ Q9 補足 |
+| 38b | dashboard_trend.png | 月次分析（S-02b） | hq | `/dashboard/trend` | 表示領域（幅 1536 × 高さ 695。全部門、直近6か月、累計） | 詳細版 FAQ Q9 補足 |
 | 39 | member_tasks_hq_select_dept.png | 本部・部門未選択時 | hq | `/member-tasks` | 「部門を選択してください」のプレースホルダ表示 | 詳細版 §4.6 |
-| 40 | task_history_expand.png | タスク変更履歴 | applicant | 承認済案件 `/projects/{id}?detailTab=tasks` | 1 タスク行をクリック展開して `task_histories` の時系列が出た状態 | 詳細版 §4.8 |
+| 40 | task_history_expand.png | タスク変更履歴 | applicant | 承認済案件 `/projects/{id}?detailTab=tasks` | タスク行（シードの「基本設計：承認ワークフローの画面・データ設計」）をクリックしてモーダルを開き、変更履歴を展開して `task_histories` の時系列が出た状態 | 詳細版 §4.8 |
 | 41 | projects_create_dept_manager.png | 部門管理者の新規申請 | dept | `/projects/create` | 「申請フロー」インジケータが本部直行になっている画面 | 詳細版 §5.3 |
 | 42 | notifications_types.png | 通知タイプの並び | applicant | `/notifications` | 申請受付・案件承認・タスク関連など複数種類（`manual-screenshot-bootstrap.php` が撮影用に未読を追加） | 詳細版 §3.4 |
 | 43 | header_bell_unread.png | 通知ベル未読 | applicant | 任意の画面 | ヘッダー右上の通知ベルに未読バッジが付いた状態をズーム | 簡易版 §0 補足 |

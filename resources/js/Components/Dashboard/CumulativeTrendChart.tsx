@@ -10,7 +10,8 @@ import {
 } from 'recharts';
 
 import BudgetTooltipContent from './BudgetTooltipContent';
-import { BUDGET_COLORS, formatMonthShort } from './budgetChartStyle';
+import ChartArea from './ChartArea';
+import { BUDGET_COLORS, formatMonthShort, monthTickStep } from './budgetChartStyle';
 
 export interface CumulativeTrendPoint {
     month: string;
@@ -26,6 +27,8 @@ interface CumulativeTrendChartProps {
     /** 横軸の月の表示（既定は「4月」） */
     formatMonth?: (month: string | undefined) => string;
     heightClass?: string;
+    /** 親の残りの高さいっぱいに広げる（1画面に収めるページ） */
+    fill?: boolean;
 }
 
 interface ChartRow {
@@ -88,9 +91,13 @@ export default function CumulativeTrendChart({
     lastIsCurrent = true,
     formatMonth = formatMonthShort,
     heightClass = 'h-[236px]',
+    fill = false,
 }: CumulativeTrendChartProps) {
     const rows = buildRows(data, lastIsCurrent);
     const lastIndex = data.length - 1;
+    // 月の数が多いときは、横軸の目盛りを間引く。最後の月（今月）は必ず表示する
+    const tickStep = monthTickStep(data.length);
+    const ticks = data.map((_, index) => index).filter((index) => (lastIndex - index) % tickStep === 0);
 
     const renderActualDot =
         (dashed: boolean) =>
@@ -116,7 +123,7 @@ export default function CumulativeTrendChart({
     return (
         <>
             <CumulativeTrendLegend />
-            <div className={heightClass}>
+            <ChartArea fill={fill} heightClass={heightClass}>
                 <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={rows}>
                         <CartesianGrid stroke="#DEE2E6" vertical={false} />
@@ -124,7 +131,7 @@ export default function CumulativeTrendChart({
                             dataKey="x"
                             type="number"
                             domain={[0, lastIndex]}
-                            ticks={data.map((_, index) => index)}
+                            ticks={ticks}
                             tickFormatter={(value: number) => formatMonth(data[value]?.month)}
                             interval={0}
                             padding={{ left: 12, right: 12 }}
@@ -151,7 +158,7 @@ export default function CumulativeTrendChart({
                         <Line dataKey="actualDashed" stroke={BUDGET_COLORS.actual} strokeWidth={2.5} strokeDasharray="5 4" dot={renderActualDot(true)} activeDot={false} isAnimationActive={false} />
                     </ComposedChart>
                 </ResponsiveContainer>
-            </div>
+            </ChartArea>
         </>
     );
 }

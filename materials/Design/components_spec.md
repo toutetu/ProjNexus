@@ -29,11 +29,20 @@
 **Props**:
 ```ts
 interface AuthenticatedLayoutProps {
-  breadcrumb: BreadcrumbItem[];  // { label: string; href?: string; icon?: LucideIcon }
+  breadcrumb?: BreadcrumbItem[];  // { label: string; href?: string; icon?: LucideIcon }
+  activeKey?: ActiveKey;
+  contentMaxWidthClass?: string;  // 既定は max-w-7xl
+  fitScreen?: boolean;            // 1画面に収めるページ（ダッシュボード、分析ページ）。見出しを上部のバーに表示し、高さを表示領域に合わせる
+  compactHeader?: boolean;        // 見出しを上部のバーに表示し、余白を詰めるページ（一覧画面など）。高さは合わせない
+  pageTitle?: string;             // パンくずがないページのページ名
+  pageSubtitle?: ReactNode;       // ページ名に続けて表示する補足（対象、件数、集計期間など）
+  headerAside?: ReactNode;        // 上部のバーの右側（アイコンの左）に表示する内容（最終更新、ページの主な操作など）
   children: ReactNode;
 }
 ```
 **構成**: `<Sidebar />` + 右側に `<Header breadcrumb={...} />` + `<main>{children}</main>`
+
+**見出しの表示**: `fitScreen` または `compactHeader` のページは、内容の先頭に見出しを置かず、上部のバーのパンくずの最後の項目をページ名として強調し、続けて `pageSubtitle` を表示する。内容の上下の余白は 16px（それ以外のページは 24px）。`compactHeader` を使うページは、案件一覧、タスク一覧、通知一覧、プロフィール（2026-12。`budget-actuals/06-one-screen-layout.md` の10章）
 
 ### Sidebar
 **役割**: 3セクション構造の**ライト**ナビゲーション（白背景・右ボーダー `#DEE2E6`）。申請→開発→予算でセクション色が**深くなる**トーン（指示: `cursor_sidebar_redesign.md` / `design_system.md` §2）。
@@ -174,11 +183,11 @@ interface KpiCardProps {
 **配置**: `resources/js/Components/Dashboard/BudgetTrendChart.tsx`
 **実装**: Recharts `ComposedChart` + `ReferenceLine(y=70)`（警告ライン）
 
-### BudgetAlertTable
-**役割**: 消費率 70% 超の案件リスト表示。
-**配置**: `resources/js/Components/Dashboard/BudgetAlertTable.tsx`
-**列**: 案件名 / 部門 / 予算 / 実績 / 消費率 / 操作
-**遷移**: 行アクションから `projects/{id}?detailTab=budget`
+### BudgetAlertList
+**役割**: 消費率 70% 超の案件の一覧。グラフと横に並べるため、縦の一覧で表示する（2026-12 に `BudgetAlertTable` から変更）。
+**配置**: `resources/js/Components/Dashboard/BudgetAlertList.tsx`
+**項目**: 案件名 / 消費率 / 消費率バー / 部門 / 実績・予算
+**遷移**: 行のクリックで `projects/{id}?detailTab=budget`
 
 ---
 

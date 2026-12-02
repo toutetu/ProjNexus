@@ -9,6 +9,9 @@ const root = path.resolve(__dirname, '../../..');
 const outDir = path.join(root, 'materials', 'manual', 'images');
 const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:8000';
 
+// ダッシュボードと分析ページを撮る表示領域（1画面に収める目標の大きさ。設計 06-one-screen-layout.md）
+const ONE_SCREEN_VIEWPORT = { width: 1536, height: 695 };
+
 function loadIds(args = []) {
     const bootstrap = path.join(root, 'materials', 'manual', 'capture', 'manual-screenshot-bootstrap.php');
     const raw = execFileSync('php', [bootstrap, ...args], {
@@ -300,29 +303,20 @@ async function main() {
     await page.waitForTimeout(600);
     await shot(page, '37_budget_alert_red.png', { fullPage: true });
 
-    // --- 38 dashboard ---
+    // --- 38 / 38a / 38b ダッシュボードと分析ページ（部門別分析、月次分析） ---
+    // 1画面に収めるレイアウトのため、目標の表示領域で、表示領域だけを撮る。マウスはグラフの外に置く
     await login(context, page, 'hq@example.com');
-    await page.goto(`${BASE}/dashboard`, { waitUntil: 'domcontentloaded' });
-    await waitInertia(page);
-    await shot(page, '38_dashboard.png', { fullPage: true });
-
-    // --- 38a / 38b 分析ページ（部門別分析、月次分析） ---
-    // 画面は内側の領域でスクロールするため、内容が入る高さに広げてから撮る。マウスはグラフの外に置く
+    await page.setViewportSize(ONE_SCREEN_VIEWPORT);
     for (const [url, name] of [
+        ['/dashboard', '38_dashboard.png'],
         ['/dashboard/departments', '38a_dashboard_departments.png'],
         ['/dashboard/trend', '38b_dashboard_trend.png'],
     ]) {
         await page.goto(`${BASE}${url}`, { waitUntil: 'domcontentloaded' });
         await waitInertia(page);
-        const height = await page.evaluate(() => {
-            const scroller = document.querySelector('main .overflow-y-scroll');
-            const header = document.querySelector('main header');
-            return Math.ceil((scroller ? scroller.scrollHeight : 900) + (header ? header.getBoundingClientRect().height : 64));
-        });
-        await page.setViewportSize({ width: 1280, height: Math.max(900, height) });
-        await page.mouse.move(1100, 120);
+        await page.mouse.move(900, 30);
         await page.waitForTimeout(2500);
-        await shot(page, name, { fullPage: true });
+        await shot(page, name);
     }
     await page.setViewportSize({ width: 1280, height: 900 });
 
@@ -336,8 +330,11 @@ async function main() {
     await login(context, page, 'applicant@example.com');
     await page.goto(`${BASE}/projects/${ids.approved}?detailTab=tasks`, { waitUntil: 'domcontentloaded' });
     await waitInertia(page);
-    await page.getByText('基本設計ドキュメントの作成').first().click();
+    // シードの PRJ-SEED-0011 にある、変更履歴が複数件あるタスク（database/seeders/Demo/DemoTaskBuilder.php）
+    await page.getByText('基本設計：承認ワークフローの画面・データ設計').first().click();
     await page.getByRole('button', { name: /変更履歴/ }).click();
+    // 展開した履歴がモーダルの下に隠れないように、最後の履歴まで送る
+    await page.getByRole('dialog').locator('div.bg-gray-50').last().scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
     await shot(page, '40_task_history_expand.png');
     await closeRadixDialog(page);
@@ -360,7 +357,12 @@ async function main() {
     await waitInertia(page);
     const bell = page.getByRole('link', { name: /通知（未読/ });
     await bell.scrollIntoViewIfNeeded();
-    await bell.screenshot({ path: path.join(outDir, '43_header_bell_unread.png') });
+    // 未読の件数のバッジはリンクの枠の外（右上）にはみ出して表示されるため、ベルの周りを広めに切り出す
+    const bellIcon = await bell.locator('svg').boundingBox();
+    await page.screenshot({
+        path: path.join(outDir, '43_header_bell_unread.png'),
+        clip: { x: bellIcon.x - 16, y: bellIcon.y - 16, width: bellIcon.width + 40, height: bellIcon.height + 30 },
+    });
     console.log('saved 43_header_bell_unread.png');
 
     // --- 44 dev progress bars ---

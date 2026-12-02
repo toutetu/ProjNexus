@@ -12,6 +12,7 @@ import {
 } from 'recharts';
 
 import BudgetTooltipContent from './BudgetTooltipContent';
+import ChartArea from './ChartArea';
 import { BUDGET_COLORS, formatManYen } from './budgetChartStyle';
 
 export interface DeptBudgetBarItem {
@@ -30,6 +31,8 @@ interface DeptBudgetBarsProps {
     /** 案件別の内訳を表示できる部門の棒をクリックしたとき */
     onSelect?: (item: DeptBudgetBarItem) => void;
     heightClass?: string;
+    /** 親の残りの高さいっぱいに広げる（1画面に収めるページ） */
+    fill?: boolean;
 }
 
 interface ChartItem extends DeptBudgetBarItem {
@@ -94,7 +97,7 @@ export function DeptBudgetLegend() {
 }
 
 /** 部門別の予算と実績の縦棒グラフ（凡例を含む） */
-export default function DeptBudgetBars({ data, onSelect, heightClass = 'h-[236px]' }: DeptBudgetBarsProps) {
+export default function DeptBudgetBars({ data, onSelect, heightClass = 'h-[236px]', fill = false }: DeptBudgetBarsProps) {
     const items: ChartItem[] = data.map((item) => ({
         ...item,
         label: item.isOwn ? `${item.name}（自部門）` : item.name,
@@ -116,7 +119,7 @@ export default function DeptBudgetBars({ data, onSelect, heightClass = 'h-[236px
     return (
         <>
             <DeptBudgetLegend />
-            <div className={heightClass}>
+            <ChartArea fill={fill} heightClass={heightClass}>
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={items} barGap={BAR_GAP}>
                         <CartesianGrid stroke="#DEE2E6" strokeDasharray="3 3" vertical={false} />
@@ -170,7 +173,7 @@ export default function DeptBudgetBars({ data, onSelect, heightClass = 'h-[236px
                         </Bar>
                     </BarChart>
                 </ResponsiveContainer>
-            </div>
+            </ChartArea>
         </>
     );
 }

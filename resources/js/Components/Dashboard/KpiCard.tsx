@@ -50,7 +50,7 @@ export default function KpiCard({
     const card = (
         <div
             className={cn(
-                'relative overflow-hidden rounded-lg border bg-white shadow-sm transition-all duration-150',
+                'relative h-full overflow-hidden rounded-lg border bg-white shadow-sm transition-all duration-150',
                 compact ? 'p-3' : 'p-4',
                 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md',
                 isDanger ? 'border-2 border-brand-red/20' : 'border-brand-border',
@@ -117,7 +117,7 @@ export default function KpiCard({
     return (
         <Link
             href={href}
-            className="block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue/40"
+            className="block h-full rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue/40"
         >
             {card}
         </Link>

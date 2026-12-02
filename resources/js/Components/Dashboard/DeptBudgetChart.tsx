@@ -27,7 +27,7 @@ export default function DeptBudgetChart({
     departmentHref,
 }: DeptBudgetChartProps) {
     return (
-        <ClickableCard href={href}>
+        <ClickableCard href={href} className="flex h-full flex-col">
             <div className="mb-3 flex items-start justify-between gap-2">
                 <div>
                     <h2 className="text-lg font-semibold text-brand-dark">部門別 予算と実績</h2>
@@ -43,9 +43,10 @@ export default function DeptBudgetChart({
                 </Link>
             </div>
             {empty ? (
-                <ChartEmptyState />
+                <ChartEmptyState fill />
             ) : (
                 <DeptBudgetBars
+                    fill
                     data={data}
                     onSelect={(item) => {
                         if (item.id !== undefined) router.visit(departmentHref(item.id));

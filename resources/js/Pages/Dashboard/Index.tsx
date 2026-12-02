@@ -1,7 +1,7 @@
 import { Head, router } from '@inertiajs/react';
 import { AlertTriangle, Clock3, FolderOpen, TrendingUp } from 'lucide-react';
 
-import BudgetAlertTable from '@/Components/Dashboard/BudgetAlertTable';
+import BudgetAlertList from '@/Components/Dashboard/BudgetAlertList';
 import BudgetTrendChart, { type TrendOption } from '@/Components/Dashboard/BudgetTrendChart';
 import DeptBudgetChart from '@/Components/Dashboard/DeptBudgetChart';
 import KpiCard from '@/Components/Dashboard/KpiCard';
@@ -15,7 +15,7 @@ interface DashboardProps {
         averageProgressRate: number;
         budgetConsumptionRate: number;
     };
-    /** 見出しの下に表示する集計の範囲（全部門の状況／○○部の状況／担当案件の状況） */
+    /** 上部のバーで、ページ名に続けて表示する集計の範囲（全部門の状況／○○部の状況／担当案件の状況） */
     scopeLabel: string;
     /** 部門別グラフの集計期間（承認日） */
     departmentPeriod: { preset: string; from: string | null; to: string; label: string };
@@ -86,37 +86,18 @@ export default function DashboardIndex({
     };
 
     return (
-        <AuthenticatedLayout activeKey="dashboard">
+        <AuthenticatedLayout
+            activeKey="dashboard"
+            fitScreen
+            pageTitle="ダッシュボード"
+            pageSubtitle={scopeLabel}
+            headerAside={<>最終更新: {updatedAt}</>}
+        >
             <Head title="ダッシュボード" />
 
-            <div className="mb-6 flex items-end justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold text-brand-dark">ダッシュボード</h1>
-                    <p className="mt-1 text-sm text-brand-muted">{scopeLabel}</p>
-                </div>
-                <div className="text-xs text-brand-muted">最終更新: {updatedAt}</div>
-            </div>
-
-            <section className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
-                <DeptBudgetChart
-                    data={departmentBudget}
-                    empty={departmentEmpty}
-                    periodLabel={departmentPeriod.label}
-                    scope={departmentScope}
-                    href={departmentsHref}
-                    departmentHref={(departmentId) =>
-                        route('dashboard.departments', { period: departmentPeriod.preset, department: departmentId })
-                    }
-                />
-                <BudgetTrendChart
-                    data={budgetTrend}
-                    empty={trendEmpty}
-                    options={trendOptions}
-                    selection={trendSelection}
-                    onSelectionChange={changeTrendDepartment}
-                    href={trendHref}
-                />
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {/* 1画面に収める：上段に KPI、下段にグラフ2つと 70% 超の案件を並べ、下段を残りの高さいっぱいに広げる */}
+            <div className="flex flex-col gap-3 fit:min-h-0 fit:flex-1">
+                <section aria-label="主な指標" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <KpiCard
                         compact
                         href={activeProjectsHref}
@@ -166,10 +147,30 @@ export default function DashboardIndex({
                         progress={kpi.budgetConsumptionRate}
                         footer="警告ライン 70%"
                     />
-                </div>
-            </section>
+                </section>
 
-            <BudgetAlertTable rows={budgetAlerts} />
+                <section className="grid grid-cols-1 gap-3 lg:grid-cols-3 fit:max-h-[560px] fit:min-h-0 fit:flex-1 fit:grid-rows-[minmax(0,1fr)]">
+                    <DeptBudgetChart
+                        data={departmentBudget}
+                        empty={departmentEmpty}
+                        periodLabel={departmentPeriod.label}
+                        scope={departmentScope}
+                        href={departmentsHref}
+                        departmentHref={(departmentId) =>
+                            route('dashboard.departments', { period: departmentPeriod.preset, department: departmentId })
+                        }
+                    />
+                    <BudgetTrendChart
+                        data={budgetTrend}
+                        empty={trendEmpty}
+                        options={trendOptions}
+                        selection={trendSelection}
+                        onSelectionChange={changeTrendDepartment}
+                        href={trendHref}
+                    />
+                    <BudgetAlertList rows={budgetAlerts} />
+                </section>
+            </div>
         </AuthenticatedLayout>
     );
 }

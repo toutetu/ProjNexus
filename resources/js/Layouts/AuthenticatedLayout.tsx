@@ -1,4 +1,4 @@
-import { PropsWithChildren, useEffect, useState } from 'react';
+import { PropsWithChildren, ReactNode, useEffect, useState } from 'react';
 import { PanelLeftOpen } from 'lucide-react';
 
 import Header from '@/Components/Layout/Header';
@@ -11,12 +11,35 @@ interface AuthenticatedLayoutProps {
     activeKey?: ActiveKey;
     /** メインコンテンツの横幅クラス（既定は max-w-7xl） */
     contentMaxWidthClass?: string;
+    /**
+     * 1画面に収めるページ（ダッシュボードと分析ページ）。
+     * 見出しを上部のバーに表示し、余白を詰め、内容を表示領域の高さいっぱいに広げる。
+     * 高さを合わせるのは、表示領域が十分に大きいとき（`fit:`）だけ。
+     * ページの内容は、先頭の要素に `fit:min-h-0 fit:flex-1` を付けて高さを受け取る。
+     */
+    fitScreen?: boolean;
+    /**
+     * 見出しを上部のバーに表示し、余白を詰めるページ（一覧画面など）。
+     * 高さは合わせず、従来どおりページを縦にスクロールする。`fitScreen` のページは、この指定を含む。
+     */
+    compactHeader?: boolean;
+    /** 上部のバーに表示するページ名（パンくずがないページ。パンくずがあるページは、最後の項目がページ名になる） */
+    pageTitle?: string;
+    /** 上部のバーで、ページ名に続けて表示する補足（対象、件数、集計期間など） */
+    pageSubtitle?: ReactNode;
+    /** 上部のバーの右側（アイコンの左）に表示する内容（最終更新、ページの主な操作など） */
+    headerAside?: ReactNode;
 }
 
 export default function AuthenticatedLayout({
     breadcrumb = [],
     activeKey = null,
     contentMaxWidthClass,
+    fitScreen = false,
+    compactHeader = false,
+    pageTitle,
+    pageSubtitle,
+    headerAside,
     children,
 }: PropsWithChildren<AuthenticatedLayoutProps>) {
     const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -43,7 +66,14 @@ export default function AuthenticatedLayout({
             )}
 
             <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-                <Header breadcrumb={breadcrumb} leftInset={!sidebarOpen} />
+                <Header
+                    breadcrumb={breadcrumb}
+                    leftInset={!sidebarOpen}
+                    title={pageTitle}
+                    subtitle={pageSubtitle}
+                    aside={headerAside}
+                    titleMode={fitScreen || compactHeader}
+                />
                 {!sidebarOpen && (
                     <div className="group absolute left-3 top-3 z-20">
                         <button
@@ -60,8 +90,20 @@ export default function AuthenticatedLayout({
                     </div>
                 )}
 
-                <div className="flex-1 overflow-y-scroll p-6">
-                    <div className={cn('mx-auto w-full', contentMaxWidthClass ?? 'max-w-7xl')}>
+                <div
+                    data-scroll-container
+                    className={cn(
+                        'flex-1',
+                        fitScreen ? 'overflow-y-auto px-6 py-4' : compactHeader ? 'overflow-y-scroll px-6 py-4' : 'overflow-y-scroll p-6',
+                    )}
+                >
+                    <div
+                        className={cn(
+                            'mx-auto w-full',
+                            contentMaxWidthClass ?? 'max-w-7xl',
+                            fitScreen && 'fit:flex fit:h-full fit:flex-col',
+                        )}
+                    >
                         {children}
                     </div>
                 </div>

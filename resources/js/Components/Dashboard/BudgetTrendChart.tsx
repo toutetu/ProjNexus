@@ -31,7 +31,7 @@ export default function BudgetTrendChart({
     href,
 }: BudgetTrendChartProps) {
     return (
-        <ClickableCard href={href}>
+        <ClickableCard href={href} className="flex h-full flex-col">
             <div className="mb-3">
                 <div className="flex items-start justify-between gap-2">
                     <h2 className="text-lg font-semibold text-brand-dark">月次 予算と実績（累計）</h2>
@@ -57,7 +57,7 @@ export default function BudgetTrendChart({
                     )}
                 </div>
             </div>
-            {empty ? <ChartEmptyState /> : <CumulativeTrendChart data={data} />}
+            {empty ? <ChartEmptyState fill /> : <CumulativeTrendChart fill data={data} />}
         </ClickableCard>
     );
 }
