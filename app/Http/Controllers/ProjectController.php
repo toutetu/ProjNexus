@@ -126,7 +126,7 @@ class ProjectController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
             'department' => ['nullable', 'integer', 'exists:departments,id'],
             'assignee' => ['nullable', 'integer', 'exists:users,id'],
-            'progress' => ['nullable', 'in:not_started,in_progress,completing,completed'],
+            'progress' => ['nullable', Rule::in(['active', ...Project::PROGRESS_BANDS])],
             'consumption' => ['nullable', Rule::in(Project::CONSUMPTION_BANDS)],
             'state' => ['nullable', 'in:active,completed'],
         ]);
@@ -231,13 +231,15 @@ class ProjectController extends Controller
         }
 
         if ($tab === 'dev' && $progress !== null) {
-            match ($progress) {
-                'not_started' => $query->havingRaw('tasks_count = 0 OR closed_tasks_count = 0 AND in_progress_tasks_count = 0'),
-                'in_progress' => $query->havingRaw('tasks_count > 0 AND closed_tasks_count < tasks_count AND (closed_tasks_count > 0 OR in_progress_tasks_count > 0)'),
-                'completing' => $query->havingRaw('tasks_count > 0 AND (closed_tasks_count / tasks_count) >= 0.9 AND closed_tasks_count < tasks_count'),
-                'completed' => $query->havingRaw('tasks_count > 0 AND closed_tasks_count = tasks_count'),
-                default => null,
-            };
+            if ($progress === 'active') {
+                // 未完了のタスクあり：未完了のタスクが1件以上ある案件（ダッシュボードの進行中案件と同じ条件）
+                $query->whereHas('tasks', static function ($taskQuery): void {
+                    $taskQuery->where('status', '!=', TaskStatus::Closed->value);
+                });
+            } else {
+                // 未着手・進行中・完了間近・完了：行に表示する進捗の区分（Project::progressBand）と同じ定義で絞り込む
+                $query->progressBand($progress);
+            }
         }
 
         if ($tab === 'budget' && $consumption !== null) {
@@ -325,7 +327,7 @@ class ProjectController extends Controller
                 ->get(),
             'budgetSummary' => $budgetSummary,
             'tabCounts' => $tabCounts,
-            'projects' => $paginator->through(function (Project $project) use ($user, $rejectionInfoByProjectId) {
+            'projects' => $paginator->through(function (Project $project) use ($user, $rejectionInfoByProjectId, $tab) {
                 $rejectedAt = null;
                 $rejectedComment = null;
                 if ($project->status === ProjectStatus::Rejected) {
@@ -336,6 +338,9 @@ class ProjectController extends Controller
                         $rejectedComment = $info['comment'] ?? null;
                     }
                 }
+
+                $taskCount = (int) ($project->tasks_count ?? 0);
+                $closedTaskCount = (int) ($project->closed_tasks_count ?? 0);
 
                 return [
                     'id' => $project->id,
@@ -351,13 +356,15 @@ class ProjectController extends Controller
                     'estimatedAmount' => $project->estimated_amount,
                     'budgetAmount' => $project->budget_amount,
                     'actualAmount' => $project->actual_amount,
-                    'taskCount' => (int) ($project->tasks_count ?? 0),
-                    'closedTaskCount' => (int) ($project->closed_tasks_count ?? 0),
+                    'taskCount' => $taskCount,
+                    'closedTaskCount' => $closedTaskCount,
                     'inProgressTaskCount' => (int) ($project->in_progress_tasks_count ?? 0),
                     'openTaskCount' => (int) ($project->open_tasks_count ?? 0),
+                    // 進捗率と進捗の区分（開発タブ）。絞り込み（progress）と同じ定義で決める
+                    'progressRate' => $tab === 'dev' ? Project::progressRate($taskCount, $closedTaskCount) : null,
+                    'progressBand' => $tab === 'dev' ? Project::progressBand($taskCount, $closedTaskCount) : null,
                     // 完了：タスクが1件以上あり、すべて完了（開発タブ・予算タブで件数を数えたときだけ判定できる）
-                    'isCompleted' => (int) ($project->tasks_count ?? 0) > 0
-                        && (int) ($project->closed_tasks_count ?? 0) === (int) $project->tasks_count,
+                    'isCompleted' => $taskCount > 0 && $closedTaskCount === $taskCount,
                     'nearestTaskDueDate' => $project->tasks_min_due_date !== null
                         ? Carbon::parse($project->tasks_min_due_date)->toDateString()
                         : null,
@@ -477,6 +484,11 @@ class ProjectController extends Controller
                 'rejectedAt' => $rejectedAt,
                 'rejectedComment' => $rejectedComment,
                 'applicantSubmitsToHqDirect' => $applicantIsDeptManager,
+                // 進捗率（%）。案件一覧（開発タブ）と同じ計算
+                'progressRate' => Project::progressRate(
+                    $project->tasks->count(),
+                    $project->tasks->filter(fn (ProjectWorkItem $task) => $task->status === TaskStatus::Closed)->count(),
+                ),
                 'approvals' => $project->approvals->map(fn (Approval $approval) => [
                     'level' => $approval->level->value,
                     'action' => $approval->action->value,

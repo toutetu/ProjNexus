@@ -117,6 +117,21 @@ class DashboardAggregationTest extends TestCase
         return $response->viewData('page')['props'];
     }
 
+    /**
+     * 部門別グラフの値（部門名、予算、実績）だけを取り出す。
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array{name: string, budget: float, actual: float}>
+     */
+    private function budgetValues(array $rows): array
+    {
+        return array_map(static fn (array $row): array => [
+            'name' => $row['name'],
+            'budget' => $row['budget'],
+            'actual' => $row['actual'],
+        ], $rows);
+    }
+
     private function seedTrendProjects(): void
     {
         // 開発1部・進行中：表示期間より前の承認と実績、6/30 と 7/01 の境界
@@ -141,13 +156,18 @@ class DashboardAggregationTest extends TestCase
 
         $props = $this->dashboardProps($this->hq);
 
-        $this->assertTrue($props['hasApprovedProjects']);
+        $this->assertFalse($props['departmentEmpty']);
+        $this->assertFalse($props['trendEmpty']);
         $this->assertSame('全部門の状況', $props['scopeLabel']);
+        $this->assertSame('all', $props['departmentScope']);
+        $this->assertSame('all', $props['trendSelection']);
+        $this->assertSame([true, true, true], array_column($props['departmentBudget'], 'drillable'));
+        $this->assertSame([false, false, false], array_column($props['departmentBudget'], 'isOwn'));
         $this->assertSame([
             ['name' => '開発1部', 'budget' => 3_000_000.0, 'actual' => 650_000.0],
             ['name' => '開発2部', 'budget' => 500_000.0, 'actual' => 400_000.0],
             ['name' => '開発3部', 'budget' => 0.0, 'actual' => 0.0],
-        ], $props['departmentBudget']);
+        ], $this->budgetValues($props['departmentBudget']));
 
         $this->assertSame([
             ['month' => '2026/06', 'budget' => 1_000_000.0, 'actual' => 300_000.0],
@@ -164,13 +184,22 @@ class DashboardAggregationTest extends TestCase
         $this->assertSame(2, $props['kpi']['activeProjects']);
     }
 
-    public function test_department_manager_and_applicant_see_only_their_scope(): void
+    public function test_department_manager_sees_department_totals_and_applicant_sees_own_scope(): void
     {
         $this->seedTrendProjects();
 
+        // 部門管理者：部門別グラフは全部門の集計値。月次グラフの既定は自部門
         $manager = $this->dashboardProps($this->manager1);
         $this->assertSame('開発1部の状況', $manager['scopeLabel']);
-        $this->assertSame([['name' => '開発1部', 'budget' => 3_000_000.0, 'actual' => 650_000.0]], $manager['departmentBudget']);
+        $this->assertSame('all', $manager['departmentScope']);
+        $this->assertSame([
+            ['name' => '開発1部', 'budget' => 3_000_000.0, 'actual' => 650_000.0],
+            ['name' => '開発2部', 'budget' => 500_000.0, 'actual' => 400_000.0],
+            ['name' => '開発3部', 'budget' => 0.0, 'actual' => 0.0],
+        ], $this->budgetValues($manager['departmentBudget']));
+        $this->assertSame([true, false, false], array_column($manager['departmentBudget'], 'isOwn'));
+        $this->assertSame([true, false, false], array_column($manager['departmentBudget'], 'drillable'));
+        $this->assertSame((string) $this->dev1->id, $manager['trendSelection']);
         $this->assertSame(
             [300_000.0, 350_000.0, 350_000.0, 350_000.0, 350_000.0, 350_000.0, 650_000.0],
             array_column($manager['budgetTrend'], 'actual'),
@@ -178,7 +207,10 @@ class DashboardAggregationTest extends TestCase
 
         $applicant = $this->dashboardProps($this->applicant2);
         $this->assertSame('担当案件の状況', $applicant['scopeLabel']);
-        $this->assertSame([['name' => '開発2部', 'budget' => 500_000.0, 'actual' => 400_000.0]], $applicant['departmentBudget']);
+        $this->assertSame('own', $applicant['departmentScope']);
+        $this->assertSame([['name' => '開発2部', 'budget' => 500_000.0, 'actual' => 400_000.0]], $this->budgetValues($applicant['departmentBudget']));
+        $this->assertSame([], $applicant['trendOptions']);
+        $this->assertNull($applicant['trendSelection']);
         $this->assertSame(
             [0.0, 0.0, 500_000.0, 500_000.0, 500_000.0, 500_000.0, 500_000.0],
             array_column($applicant['budgetTrend'], 'budget'),
@@ -235,7 +267,8 @@ class DashboardAggregationTest extends TestCase
 
         $props = $this->dashboardProps($newcomer);
 
-        $this->assertFalse($props['hasApprovedProjects']);
+        $this->assertTrue($props['departmentEmpty']);
+        $this->assertTrue($props['trendEmpty']);
         $this->assertSame([], $props['departmentBudget']);
         $this->assertCount(7, $props['budgetTrend']);
         $this->assertSame([0.0], array_values(array_unique(array_merge(

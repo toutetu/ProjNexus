@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
@@ -15,6 +16,8 @@ interface KpiCardProps {
     accent: Accent;
     /** 狭い場所に並べるときの小さめの表示 */
     compact?: boolean;
+    /** クリックしたときの移動先。指定するとカード全体がリンクになる */
+    href?: string;
 }
 
 const accentClassMap: Record<Accent, string> = {
@@ -40,10 +43,11 @@ export default function KpiCard({
     progress,
     accent,
     compact = false,
+    href,
 }: KpiCardProps) {
     const isDanger = accent === 'red';
 
-    return (
+    const card = (
         <div
             className={cn(
                 'relative overflow-hidden rounded-lg border bg-white shadow-sm transition-all duration-150',
@@ -106,5 +110,16 @@ export default function KpiCard({
                 </div>
             )}
         </div>
+    );
+
+    if (!href) return card;
+
+    return (
+        <Link
+            href={href}
+            className="block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue/40"
+        >
+            {card}
+        </Link>
     );
 }

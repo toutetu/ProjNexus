@@ -1,135 +1,57 @@
-import {
-    Bar,
-    BarChart,
-    CartesianGrid,
-    Cell,
-    Rectangle,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
+import { Link, router } from '@inertiajs/react';
 
-import BudgetTooltipContent from './BudgetTooltipContent';
 import ChartEmptyState from './ChartEmptyState';
-import { BUDGET_COLORS, formatManYen } from './budgetChartStyle';
-
-interface DepartmentBudgetItem {
-    name: string;
-    budget: number;
-    actual: number;
-}
+import ClickableCard from './ClickableCard';
+import DeptBudgetBars, { type DeptBudgetBarItem } from './DeptBudgetBars';
 
 interface DeptBudgetChartProps {
-    data: DepartmentBudgetItem[];
-    /** 集計対象の承認済み案件がないとき true（グラフの代わりにメッセージを表示する） */
+    data: DeptBudgetBarItem[];
+    /** 集計期間内に対象の案件がないとき true（グラフの代わりにメッセージを表示する） */
     empty?: boolean;
+    /** 集計期間の表示（例：2025/12〜2026/12） */
+    periodLabel: string;
+    /** all：全部門の集計値（本部管理者と部門管理者）、own：担当案件の集計（申請者） */
+    scope: 'all' | 'own';
+    /** カードをクリックしたときの移動先（部門別分析） */
+    href: string;
+    /** 案件別の内訳を表示できる部門の棒をクリックしたときの移動先 */
+    departmentHref: (departmentId: number) => string;
 }
 
-const BAR_GAP = 4;
-
-interface ActualBarShapeProps {
-    x?: number;
-    y?: number;
-    width?: number;
-    height?: number;
-    fill?: string;
-    payload?: DepartmentBudgetItem;
-}
-
-// 予算の棒の頂点から実績の棒の上まで横線を引き、同じ部門の予算と実績の高さを比べやすくする。
-// 実績の棒より前面に出すため、実績の棒の描画で線も描く（縦軸は 0 始まりなので高さの比で予算の位置を出す）
-function ActualBarWithCap({ x = 0, y = 0, width = 0, height = 0, fill, payload }: ActualBarShapeProps) {
-    const baseline = y + height;
-    const budgetY =
-        payload && payload.actual > 0 ? baseline - (height * payload.budget) / payload.actual : null;
+export default function DeptBudgetChart({
+    data,
+    empty = false,
+    periodLabel,
+    scope,
+    href,
+    departmentHref,
+}: DeptBudgetChartProps) {
     return (
-        <g>
-            <Rectangle x={x} y={y} width={width} height={height} radius={[4, 4, 0, 0]} fill={fill} />
-            {budgetY !== null && (
-                <line
-                    x1={x - BAR_GAP - width}
-                    y1={budgetY}
-                    x2={x + width + 4}
-                    y2={budgetY}
-                    stroke={BUDGET_COLORS.capLine}
-                    strokeWidth={1.5}
-                    strokeDasharray="4 3"
+        <ClickableCard href={href}>
+            <div className="mb-3 flex items-start justify-between gap-2">
+                <div>
+                    <h2 className="text-lg font-semibold text-brand-dark">部門別 予算と実績</h2>
+                    <p className="mt-0.5 text-xs text-brand-muted">
+                        {scope === 'all'
+                            ? '全部門の承認済み案件の合計（万円）'
+                            : '担当案件のうち、承認済み案件の合計（万円）'}
+                    </p>
+                    <p className="mt-0.5 text-xs text-brand-muted">集計期間（承認日）：{periodLabel}</p>
+                </div>
+                <Link href={href} className="shrink-0 whitespace-nowrap text-sm font-medium text-brand-blue hover:underline">
+                    詳細 →
+                </Link>
+            </div>
+            {empty ? (
+                <ChartEmptyState />
+            ) : (
+                <DeptBudgetBars
+                    data={data}
+                    onSelect={(item) => {
+                        if (item.id !== undefined) router.visit(departmentHref(item.id));
+                    }}
                 />
             )}
-        </g>
-    );
-}
-
-export default function DeptBudgetChart({ data, empty = false }: DeptBudgetChartProps) {
-    const header = (
-        <div className="mb-3">
-            <h2 className="text-lg font-semibold text-brand-dark">部門別 予算と実績</h2>
-            <p className="mt-0.5 text-xs text-brand-muted">承認済み案件の合計（万円）</p>
-        </div>
-    );
-
-    if (empty) {
-        return (
-            <div className="rounded-lg border border-brand-border bg-white p-5 shadow-sm">
-                {header}
-                <ChartEmptyState />
-            </div>
-        );
-    }
-
-    return (
-        <div className="rounded-lg border border-brand-border bg-white p-5 shadow-sm">
-            {header}
-            <div className="mb-2 flex flex-wrap gap-3 text-xs text-brand-muted">
-                <span className="flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-sm" style={{ background: BUDGET_COLORS.budget }} />
-                    予算
-                </span>
-                <span className="flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-sm" style={{ background: BUDGET_COLORS.actual }} />
-                    実績
-                </span>
-                <span className="flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-sm" style={{ background: BUDGET_COLORS.over }} />
-                    予算超過
-                </span>
-            </div>
-            <div className="h-[236px]">
-                <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={data} barGap={BAR_GAP}>
-                        <CartesianGrid stroke="#DEE2E6" strokeDasharray="3 3" vertical={false} />
-                        <XAxis dataKey="name" interval={0} tick={{ fill: '#6C757D', fontSize: 11 }} />
-                        <YAxis
-                            width={40}
-                            tickFormatter={(value: number) => formatManYen(value)}
-                            tick={{ fill: '#6C757D', fontSize: 12 }}
-                        />
-                        <Tooltip
-                            cursor={{ fill: '#F8F9FA' }}
-                            content={({ active, payload, label }) => {
-                                if (!active || !payload || payload.length === 0) return null;
-                                const item = payload[0]?.payload as DepartmentBudgetItem | undefined;
-                                if (!item) return null;
-                                return <BudgetTooltipContent title={String(label)} budget={item.budget} actual={item.actual} />;
-                            }}
-                        />
-                        <Bar dataKey="budget" fill={BUDGET_COLORS.budget} radius={[4, 4, 0, 0]} maxBarSize={24} />
-                        <Bar
-                            dataKey="actual"
-                            maxBarSize={24}
-                            shape={(props: ActualBarShapeProps) => <ActualBarWithCap {...props} />}
-                        >
-                            {data.map((item) => (
-                                <Cell
-                                    key={item.name}
-                                    fill={item.actual > item.budget ? BUDGET_COLORS.over : BUDGET_COLORS.actual}
-                                />
-                            ))}
-                        </Bar>
-                    </BarChart>
-                </ResponsiveContainer>
-            </div>
-        </div>
+        </ClickableCard>
     );
 }

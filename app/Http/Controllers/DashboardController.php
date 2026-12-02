@@ -5,34 +5,111 @@ namespace App\Http\Controllers;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
-use App\Models\BudgetActual;
-use App\Models\Department;
 use App\Models\Project;
 use App\Models\ProjectWorkItem;
 use App\Models\User;
+use App\Services\BudgetAnalysisService;
+use App\Support\AnalysisPeriod;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
  * ダッシュボード（S-02）。
- * 集計の定義: materials/Design/budget-actuals/02-aggregation.md
+ * 集計の定義: materials/Design/budget-actuals/02-aggregation.md、05-analysis-pages.md
+ *
+ * - KPI と 70% 超の一覧：明細の範囲（現行の閲覧範囲）
+ * - 部門別グラフと月次グラフ：集計値の範囲（本部管理者と部門管理者は全部門、申請者は担当案件）
+ *
+ * 各項目は、必要なときに計算する。月次グラフの部署を選んだときは、月次グラフの項目だけを取得し直す。
  */
 class DashboardController extends Controller
 {
-    /** 月次グラフに表示する月数（今月を含む） */
-    private const TREND_MONTHS = 7;
+    /** 部門別グラフの集計期間 */
+    private const DEPARTMENT_PERIOD = AnalysisPeriod::LAST12;
+
+    /** 月次グラフの表示期間（今月と、その前の6か月） */
+    private const TREND_PERIOD = AnalysisPeriod::LAST6;
 
     /** 「予算消費 70% 超の案件」に表示する最大件数 */
     private const ALERT_LIMIT = 5;
+
+    public function __construct(private readonly BudgetAnalysisService $analysis) {}
 
     public function index(Request $request): Response
     {
         $user = $request->user();
         $this->authorize('viewAny', Project::class);
 
+        $seesAll = $this->analysis->seesAllDepartments($user);
+        $trendOptions = $this->analysis->trendOptions($user);
+        $validated = $request->validate([
+            'trend_department' => $seesAll
+                ? ['nullable', Rule::in(array_column($trendOptions, 'value'))]
+                : ['prohibited'],
+        ]);
+
+        $now = Carbon::now();
+        $trendSelection = $seesAll
+            ? (string) ($validated['trend_department'] ?? $this->analysis->defaultTrendSelection($user))
+            : null;
+        $period = AnalysisPeriod::make(self::DEPARTMENT_PERIOD, now: $now);
+
+        $departmentBreakdown = null;
+        $departments = function () use (&$departmentBreakdown, $user, $period, $seesAll): array {
+            return $departmentBreakdown ??= $this->analysis->departmentBreakdown(
+                $this->analysis->aggregateProjects($user),
+                $period,
+                $seesAll,
+                $this->analysis->ownDepartmentId($user),
+                $this->analysis->drillableDepartments($user)->map(static fn ($department): int => (int) $department->id)->all(),
+            );
+        };
+        $trendProjects = fn (): Builder => $this->analysis->trendProjects($user, $trendSelection);
+
+        return Inertia::render('Dashboard/Index', [
+            'kpi' => fn (): array => $this->kpi($user),
+            'scopeLabel' => $this->scopeLabel($user),
+            'departmentPeriod' => $period->toArray(),
+            'departmentScope' => $seesAll ? 'all' : 'own',
+            'departmentBudget' => fn (): array => array_map(
+                static fn (array $row): array => [
+                    'id' => $row['id'],
+                    'name' => $row['name'],
+                    'budget' => $row['budget'],
+                    'actual' => $row['actual'],
+                    'isOwn' => $row['isOwn'],
+                    'drillable' => $row['drillable'],
+                ],
+                $departments()['rows'],
+            ),
+            'departmentEmpty' => fn (): bool => $departments()['summary']['count'] === 0,
+            'trendOptions' => $trendOptions,
+            'trendSelection' => $trendSelection,
+            'budgetTrend' => fn (): array => array_map(
+                static fn (array $row): array => ['month' => $row['month'], 'budget' => $row['budget'], 'actual' => $row['actual']],
+                $this->analysis->monthlyTrend(
+                    $trendProjects(),
+                    AnalysisPeriod::make(self::TREND_PERIOD, now: $now)->months(),
+                    $now,
+                ),
+            ),
+            'trendEmpty' => fn (): bool => ! $trendProjects()->exists(),
+            'budgetAlerts' => fn (): array => $this->budgetAlerts($this->analysis->detailProjects($user)),
+            'updatedAt' => $now->format('H:i'),
+        ]);
+    }
+
+    /**
+     * KPI（明細の範囲）。
+     *
+     * @return array{activeProjects: int, activeDelta: int, pendingApprovals: int, averageProgressRate: float, budgetConsumptionRate: float}
+     */
+    private function kpi(User $user): array
+    {
         $approved = $this->scopedProjectsQuery($user)
             ->where('status', ProjectStatus::Approved->value);
 
@@ -41,133 +118,23 @@ class DashboardController extends Controller
             $query->where('status', '!=', TaskStatus::Closed->value);
         });
 
-        $activeCount = (clone $activeProjects)->count();
-        $activeDelta = (clone $activeProjects)
-            ->where('updated_at', '>=', now()->subWeek())
-            ->count();
-
-        $pendingCount = Project::query()
-            ->visibleTo($user)
-            ->pendingFor($user)
-            ->count();
-
         // 平均進捗率：進行中の案件のタスクだけを対象にする（完了した案件のタスクは 100% で固定されるため）
         $progressRate = (float) ProjectWorkItem::query()
             ->whereIn('project_id', (clone $activeProjects)->select('projects.id'))
             ->avg('progress_rate');
 
         // 予算対象：承認済みで、予算額が 0 より大きい案件（完了を含む）
-        $budgetBase = (clone $approved)->where('budget_amount', '>', 0);
-
+        $budgetBase = $this->analysis->detailProjects($user);
         $budgetTotal = (float) (clone $budgetBase)->sum('budget_amount');
         $actualTotal = (float) (clone $budgetBase)->sum('actual_amount');
-        $consumptionRate = $budgetTotal > 0 ? round($actualTotal / $budgetTotal * 100, 1) : 0.0;
 
-        return Inertia::render('Dashboard/Index', [
-            'kpi' => [
-                'activeProjects' => $activeCount,
-                'activeDelta' => $activeDelta,
-                'pendingApprovals' => $pendingCount,
-                'averageProgressRate' => round($progressRate, 1),
-                'budgetConsumptionRate' => $consumptionRate,
-            ],
-            'scopeLabel' => $this->scopeLabel($user),
-            'hasApprovedProjects' => (clone $budgetBase)->exists(),
-            'departmentBudget' => $this->departmentBudget($user, $budgetBase),
-            'budgetTrend' => $this->budgetTrend($budgetBase, Carbon::now()),
-            'budgetAlerts' => $this->budgetAlerts($budgetBase),
-            'updatedAt' => now()->format('H:i'),
-        ]);
-    }
-
-    /**
-     * 部門別の予算と実績。本部管理者には、案件のない部門も 0 として含める。
-     *
-     * @return list<array{name: string, budget: float, actual: float}>
-     */
-    private function departmentBudget(User $user, Builder $budgetBase): array
-    {
-        $totals = (clone $budgetBase)
-            ->toBase()
-            ->select('department_id')
-            ->selectRaw('SUM(budget_amount) as budget_total, SUM(COALESCE(actual_amount, 0)) as actual_total')
-            ->groupBy('department_id')
-            ->get()
-            ->keyBy('department_id');
-
-        $departmentIds = $totals->keys()->all();
-
-        $departments = Department::query()
-            ->when(
-                $user->hasRole(Role::HqManager->value),
-                static fn (Builder $query) => $query->where(static function (Builder $inner) use ($departmentIds): void {
-                    $inner->where('type', Department::TYPE_DEPARTMENT)->orWhereIn('id', $departmentIds);
-                }),
-                static fn (Builder $query) => $query->whereIn('id', $departmentIds),
-            )
-            ->orderBy('id')
-            ->get(['id', 'name']);
-
-        return $departments
-            ->map(static fn (Department $department): array => [
-                'name' => $department->name,
-                'budget' => (float) ($totals[$department->id]->budget_total ?? 0),
-                'actual' => (float) ($totals[$department->id]->actual_total ?? 0),
-            ])
-            ->values()
-            ->all();
-    }
-
-    /**
-     * 月次の累計予算と累計実績（今月と、その前の6か月）。
-     *
-     * - 累計予算：承認日（なければ登録日）が各月の締め時点以前の案件の予算額の合計
-     * - 累計実績：計上日が各月の締め時点以前の実績明細の合計
-     * - 締め時点：各月の月末。今月は現在時刻
-     *
-     * 月の区切りはアプリ側で計算する（SQLite と MySQL で日付関数が異なるため）。
-     *
-     * @return list<array{month: string, budget: float, actual: float}>
-     */
-    private function budgetTrend(Builder $budgetBase, Carbon $now): array
-    {
-        $projects = (clone $budgetBase)
-            ->toBase()
-            ->get(['projects.id', 'budget_amount', 'approved_at', 'created_at'])
-            ->map(static fn (object $project): array => [
-                'budget' => (float) $project->budget_amount,
-                'approvedAt' => Carbon::parse($project->approved_at ?? $project->created_at),
-            ]);
-
-        $dailyActuals = BudgetActual::query()
-            ->whereIn('project_id', (clone $budgetBase)->select('projects.id'))
-            ->toBase()
-            ->selectRaw('applied_on, SUM(amount) as total')
-            ->groupBy('applied_on')
-            ->get()
-            ->map(static fn (object $row): array => [
-                'date' => Carbon::parse($row->applied_on)->toDateString(),
-                'total' => (float) $row->total,
-            ]);
-
-        $trend = [];
-        for ($offset = self::TREND_MONTHS - 1; $offset >= 0; $offset--) {
-            $monthStart = $now->copy()->startOfMonth()->subMonthsNoOverflow($offset);
-            $cutoff = $offset === 0 ? $now->copy() : $monthStart->copy()->endOfMonth();
-            $cutoffDate = $cutoff->toDateString();
-
-            $trend[] = [
-                'month' => $monthStart->format('Y/m'),
-                'budget' => (float) $projects
-                    ->filter(static fn (array $project): bool => $project['approvedAt']->lessThanOrEqualTo($cutoff))
-                    ->sum('budget'),
-                'actual' => round((float) $dailyActuals
-                    ->filter(static fn (array $row): bool => $row['date'] <= $cutoffDate)
-                    ->sum('total'), 2),
-            ];
-        }
-
-        return $trend;
+        return [
+            'activeProjects' => (clone $activeProjects)->count(),
+            'activeDelta' => (clone $activeProjects)->where('updated_at', '>=', now()->subWeek())->count(),
+            'pendingApprovals' => Project::query()->visibleTo($user)->pendingFor($user)->count(),
+            'averageProgressRate' => round($progressRate, 1),
+            'budgetConsumptionRate' => $budgetTotal > 0 ? round($actualTotal / $budgetTotal * 100, 1) : 0.0,
+        ];
     }
 
     /**

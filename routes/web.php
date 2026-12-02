@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\BudgetController;
+use App\Http\Controllers\DashboardAnalysisController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ManualController;
 use App\Http\Controllers\MemberTaskController;
@@ -21,6 +22,12 @@ Route::get('/', function () {
 Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
+Route::get('/dashboard/departments', [DashboardAnalysisController::class, 'departments'])
+    ->middleware(['auth', 'verified'])
+    ->name('dashboard.departments');
+Route::get('/dashboard/trend', [DashboardAnalysisController::class, 'trend'])
+    ->middleware(['auth', 'verified'])
+    ->name('dashboard.trend');
 
 Route::get('/manual', [ManualController::class, 'show'])->name('manual.show');
 Route::get('/manual/presentation.pdf', [ManualController::class, 'presentation'])->name('manual.presentation');

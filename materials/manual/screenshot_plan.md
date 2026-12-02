@@ -81,6 +81,8 @@
 | # | ファイル名 | 撮影画面 | ログイン | URL | 撮影範囲・準備 | 用途 |
 |---|---|---|---|---|---|---|
 | 38 | dashboard.png | ダッシュボード（S-02） | hq | `/dashboard` | 全体（部門別・月次グラフ、70% 超の案件） | 詳細版 FAQ Q9 補足 |
+| 38a | dashboard_departments.png | 部門別分析（S-02a） | hq | `/dashboard/departments` | 全体（直近12か月。集計カード、部門別グラフ、表） | 詳細版 FAQ Q9 補足 |
+| 38b | dashboard_trend.png | 月次分析（S-02b） | hq | `/dashboard/trend` | 全体（全部門、直近6か月、累計） | 詳細版 FAQ Q9 補足 |
 | 39 | member_tasks_hq_select_dept.png | 本部・部門未選択時 | hq | `/member-tasks` | 「部門を選択してください」のプレースホルダ表示 | 詳細版 §4.6 |
 | 40 | task_history_expand.png | タスク変更履歴 | applicant | 承認済案件 `/projects/{id}?detailTab=tasks` | 1 タスク行をクリック展開して `task_histories` の時系列が出た状態 | 詳細版 §4.8 |
 | 41 | projects_create_dept_manager.png | 部門管理者の新規申請 | dept | `/projects/create` | 「申請フロー」インジケータが本部直行になっている画面 | 詳細版 §5.3 |
@@ -168,7 +170,7 @@ materials/manual/screenshot_plan.md の §2 を参照してください。
 | 詳細版 §5.3 本部直行 | 31 hq_direct_badge + 41 projects_create_dept_manager |
 | 詳細版 §6.2 最終承認 | 35 initial_task_auto_created |
 | 詳細版 §6.3 進捗監視 | 36 dev_tab_deadline_warning + 37 budget_alert_red |
-| 詳細版 FAQ Q9 ダッシュボード | 38 dashboard |
+| 詳細版 FAQ Q9 ダッシュボード | 38 dashboard + 38a dashboard_departments + 38b dashboard_trend |
 
 ---
 
