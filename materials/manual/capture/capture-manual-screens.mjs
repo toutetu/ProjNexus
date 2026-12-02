@@ -357,7 +357,12 @@ async function main() {
     await waitInertia(page);
     const bell = page.getByRole('link', { name: /通知（未読/ });
     await bell.scrollIntoViewIfNeeded();
-    await bell.screenshot({ path: path.join(outDir, '43_header_bell_unread.png') });
+    // 未読の件数のバッジはリンクの枠の外（右上）にはみ出して表示されるため、ベルの周りを広めに切り出す
+    const bellIcon = await bell.locator('svg').boundingBox();
+    await page.screenshot({
+        path: path.join(outDir, '43_header_bell_unread.png'),
+        clip: { x: bellIcon.x - 16, y: bellIcon.y - 16, width: bellIcon.width + 40, height: bellIcon.height + 30 },
+    });
     console.log('saved 43_header_bell_unread.png');
 
     // --- 44 dev progress bars ---

@@ -334,6 +334,8 @@ class ProjectController extends Controller
             'q' => $q,
             'perPage' => $perPage,
             'perPageOptions' => self::PER_PAGE_OPTIONS,
+            // 「新規申請」ボタンを表示するか（本部管理者は申請できない）
+            'canCreate' => $user->can('create', Project::class),
             'departments' => Department::query()
                 ->where('type', '!=', Department::TYPE_HEADQUARTERS)
                 ->select(['id', 'name'])

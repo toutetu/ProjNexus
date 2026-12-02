@@ -47,7 +47,7 @@ export default function Header({ breadcrumb, leftInset = false, title, subtitle,
                         target="_blank"
                         rel="noopener"
                         aria-label="利用マニュアルを別タブで開く"
-                        className="rounded-md p-2 text-brand-dark transition-colors hover:bg-[#FFF9E6] hover:text-[#7A5400] focus:outline-none focus:ring-2 focus:ring-[#EDB100]/40"
+                        className="inline-flex rounded-md p-2 text-brand-dark transition-colors hover:bg-[#FFF9E6] hover:text-[#7A5400] focus:outline-none focus:ring-2 focus:ring-[#EDB100]/40"
                     >
                         <BookOpen className="h-5 w-5" />
                     </a>
@@ -55,10 +55,11 @@ export default function Header({ breadcrumb, leftInset = false, title, subtitle,
                         マニュアル
                     </span>
                 </div>
+                {/* アイコンのリンクは inline-flex にする。インラインのままだと枠が縦に伸び、未読の件数のバッジが画面の外に出る */}
                 <div className="group relative">
                     <Link
                         href={route('notifications.index')}
-                        className="relative rounded-md p-2 transition-colors hover:bg-brand-bg focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+                        className="relative inline-flex rounded-md p-2 transition-colors hover:bg-brand-bg focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
                         aria-label={
                             unread > 0 ? `通知（未読 ${unread} 件）` : '通知（未読なし）'
                         }
@@ -79,7 +80,7 @@ export default function Header({ breadcrumb, leftInset = false, title, subtitle,
                         href={route('logout')}
                         method="post"
                         as="button"
-                        className="rounded-md p-2 text-brand-dark transition-colors hover:bg-brand-bg focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+                        className="inline-flex rounded-md p-2 text-brand-dark transition-colors hover:bg-brand-bg focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
                         aria-label="ログアウト"
                     >
                         <LogOut className="h-5 w-5" />

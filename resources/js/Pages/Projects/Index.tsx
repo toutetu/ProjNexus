@@ -42,6 +42,8 @@ interface Props {
     assignees?: Array<{ id: number; name: string }>;
     budgetSummary?: BudgetSummary | null;
     tabCounts?: Record<ProjectTab, number>;
+    /** 利用者が案件を申請できるか（本部管理者は申請できない。「新規申請」ボタンの表示に使う） */
+    canCreate?: boolean;
     /** 1ページの表示件数と、選べる件数 */
     perPage?: number;
     perPageOptions?: number[];
@@ -546,6 +548,7 @@ export default function ProjectsIndex({
     assignees = [],
     budgetSummary,
     tabCounts,
+    canCreate = false,
     perPage = 5,
     perPageOptions = [5, 10, 20, 50],
     projects,
@@ -850,7 +853,7 @@ export default function ProjectsIndex({
                 </>
             }
             headerAside={
-                tab === 'approval' ? (
+                tab === 'approval' && canCreate ? (
                     <Button
                         size="sm"
                         className="flex items-center gap-1.5"

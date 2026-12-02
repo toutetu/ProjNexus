@@ -177,3 +177,8 @@ T-L8 は、7章の確認用のスクリプトで確かめる。表示件数を�
 | タスク一覧、通知一覧、プロフィール | `Pages/MemberTasks/Index.tsx`、`Pages/Notifications/Index.tsx`、`Pages/Profile/Edit.tsx` の見出しを上部のバーに移した |
 | 確認 | `check-one-screen.mjs` に T-L8（3つのロール × 3つのタブ）を追加し、T-L1〜T-L5 とあわせて 27 項目が成功した。`ProjectListPerPageTest`（3件）を追加し、自動テストは全 146 件が成功した。開発タブの進捗の絞り込みのテスト（`ProjectProgressFilterTest`）は、案件をすべて1ページに表示するように `per_page=50` を付けた |
 | 資料 | `mockups/s03a_policy.md`、`s03b_policy.md`、`s03c_policy.md`、`s14_policy.md`、`components_spec.md`、`system_spec.md`、`screen_flow.md`、利用マニュアル、マニュアルの画像（#01〜#44 を撮り直し）|
+
+あわせて直した既存の不具合：
+
+- **「新規申請」ボタン**：申請タブで本部管理者にも表示されていた（押すと権限のエラーになる）。サーバーが `canCreate`（`ProjectPolicy::create`）を渡し、申請できるロール（申請者・部門管理者）にだけ表示する。`ProjectListPerPageTest` に1件追加した（全 147 件）。
+- **通知ベルの未読の件数**：上部のバーの通知ベルに、未読の件数のバッジが表示されていなかった。アイコンのリンクがインラインのままで枠が縦に伸び、バッジが画面の外に出ていたため。リンクを `inline-flex` にした。マニュアルの画像 #43（通知ベルの未読）は、ベルの周りを広めに切り出して撮るように直し、#13 とあわせて撮り直した。

@@ -92,6 +92,21 @@ class ProjectListPerPageTest extends TestCase
         $this->assertCount(5, $back['projects']['data']);
     }
 
+    public function test_only_roles_that_can_apply_see_the_new_application_button(): void
+    {
+        $this->assertFalse($this->listProps(['tab' => 'approval'])['canCreate']);
+
+        $department = Department::query()->where('name', '開発1部')->firstOrFail();
+        foreach ([Role::Applicant, Role::DeptManager] as $role) {
+            $user = User::factory()->create(['department_id' => $department->id]);
+            $user->assignRole($role->value);
+
+            $response = $this->actingAs($user)->get(route('projects.index', ['tab' => 'approval'], absolute: false));
+            $response->assertOk();
+            $this->assertTrue($response->viewData('page')['props']['canCreate'], $role->value);
+        }
+    }
+
     public function test_count_outside_the_options_is_rejected(): void
     {
         $response = $this->actingAs($this->hq)->get(route('projects.index', ['tab' => 'dev', 'per_page' => 7], absolute: false));
