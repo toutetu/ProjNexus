@@ -83,7 +83,7 @@
 
 | 用途 | URL・クエリ |
 |------|-------------|
-| 案件一覧（タブ） | `/projects?tab=` に `approval` / `dev` / `budget` |
+| 案件一覧（タブ） | `/projects?tab=` に `approval` / `dev` / `budget`。1ページの件数: `per_page`（`5` / `10` / `20` / `50`。既定 `5`、選んだ件数はセッションに保持してほかのタブにも適用）。ページ: `page` |
 | 承認待ち（独立画面なし） | `/projects?tab=approval&filter=pending` |
 | タスク一覧 S-14 | `/member-tasks?view=` に `board` / `members` / `list`（初期 view: applicant=`board`、dept_manager・hq_manager=`members`）。共通フィルタ: `keyword`, `task_type`, `status`, `assignee_id`（`__unassigned` 可）, `reviewer_id`, `project_id`, `priority`, `due`（`overdue` / `week` / `month` / `unset` / `date`）, `due_date`（`due=date` 時） |
 | 案件詳細タブ | `/projects/{id}?detailTab=` に `apply` / `tasks` / `budget` / `history`（互換: `overview` ≒ `apply`） |
