@@ -27,6 +27,15 @@ use Inertia\Response;
 
 class ProjectController extends Controller
 {
+    /** 案件一覧で選べる表示件数（1ページの件数） */
+    public const PER_PAGE_OPTIONS = [5, 10, 20, 50];
+
+    /** 表示件数の既定。目標の表示領域で、画面を開いたときに一覧の全体が見える件数 */
+    public const DEFAULT_PER_PAGE = 5;
+
+    /** 選んだ表示件数を覚えておくセッションのキー */
+    private const PER_PAGE_SESSION_KEY = 'projects.per_page';
+
     /**
      * @return array<string, string>
      */
@@ -129,6 +138,7 @@ class ProjectController extends Controller
             'progress' => ['nullable', Rule::in(['active', ...Project::PROGRESS_BANDS])],
             'consumption' => ['nullable', Rule::in(Project::CONSUMPTION_BANDS)],
             'state' => ['nullable', 'in:active,completed'],
+            'per_page' => ['nullable', Rule::in(self::PER_PAGE_OPTIONS)],
         ]);
 
         $tab = $validated['tab'] ?? 'approval';
@@ -277,7 +287,14 @@ class ProjectController extends Controller
             ]);
         }
 
-        $perPage = $tab === 'approval' ? 5 : 15;
+        // 表示件数は利用者が選べる。選んだ件数はセッションに覚えておき、次からはその件数で表示する
+        if (isset($validated['per_page'])) {
+            $request->session()->put(self::PER_PAGE_SESSION_KEY, (int) $validated['per_page']);
+        }
+        $perPage = (int) $request->session()->get(self::PER_PAGE_SESSION_KEY, self::DEFAULT_PER_PAGE);
+        if (! in_array($perPage, self::PER_PAGE_OPTIONS, true)) {
+            $perPage = self::DEFAULT_PER_PAGE;
+        }
         $paginator = $query->latest('updated_at')->paginate($perPage);
 
         $rejectedIds = $paginator
@@ -315,6 +332,8 @@ class ProjectController extends Controller
             'consumption' => $consumption,
             'state' => $state,
             'q' => $q,
+            'perPage' => $perPage,
+            'perPageOptions' => self::PER_PAGE_OPTIONS,
             'departments' => Department::query()
                 ->where('type', '!=', Department::TYPE_HEADQUARTERS)
                 ->select(['id', 'name'])

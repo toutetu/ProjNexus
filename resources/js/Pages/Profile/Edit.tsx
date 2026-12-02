@@ -37,6 +37,7 @@ export default function Edit({ status }: PageProps<{ status?: string }>) {
     return (
         <AuthenticatedLayout
             activeKey="profile"
+            compactHeader
             breadcrumb={[
                 { label: '共通', icon: UserIcon },
                 { label: 'プロフィール' },
@@ -44,12 +45,7 @@ export default function Edit({ status }: PageProps<{ status?: string }>) {
         >
             <Head title="プロフィール" />
 
-            <div className="space-y-6 py-6">
-                <h1 className="flex items-center text-2xl font-bold tracking-tight text-brand-dark">
-                    <span className="mr-2.5 inline-block h-6 w-1 rounded-sm bg-brand-accent" />
-                    プロフィール
-                </h1>
-
+            <div className="space-y-6">
                 <div className="rounded-lg border border-brand-border bg-white p-6 shadow-sm">
                     <h2 className="text-lg font-semibold text-brand-dark">アカウント情報（表示のみ）</h2>
                     <p className="mt-1 text-sm text-brand-muted">

@@ -1,5 +1,6 @@
 // ダッシュボード、部門別分析、月次分析が、目標の表示領域で縦にスクロールしないことを確かめる。
-// 設計：materials/Design/budget-actuals/06-one-screen-layout.md の7章（T-L1〜T-L5）
+// 案件一覧（1ページ5件）も確かめる。
+// 設計：materials/Design/budget-actuals/06-one-screen-layout.md の7章（T-L1〜T-L5）と10章（T-L8）
 //
 // 使い方：デモデータを投入した確認用のサーバーを起動してから実行する。
 //   BASE_URL=http://127.0.0.1:8000 npm run check:one-screen
@@ -17,6 +18,8 @@ const MAX_PLOT_HEIGHT = 560;
 
 const ROLES = ['hq@example.com', 'dept@example.com', 'applicant@example.com'];
 const PAGES = ['/dashboard', '/dashboard/departments', '/dashboard/trend'];
+/** 案件一覧の各タブ。表示件数は既定の5件（per_page=5 を付けて、覚えている件数に左右されないようにする） */
+const LIST_PAGES = ['/projects?tab=approval&per_page=5', '/projects?tab=dev&per_page=5', '/projects?tab=budget&per_page=5'];
 
 const results = [];
 const record = (id, label, ok, detail) => {
@@ -69,6 +72,15 @@ async function main() {
         for (const url of PAGES) {
             const m = await measure(page, url);
             record('T-L1', `${email} ${url}`, m.pageOverflow === 0 && m.pageWidthOverflow === 0, `はみ出し 縦${m.pageOverflow} 横${m.pageWidthOverflow}`);
+        }
+    }
+
+    // T-L8：案件一覧（1ページ5件）は、3つのロールのどのタブでも縦にスクロールしない
+    for (const email of ROLES) {
+        await login(context, page, email);
+        for (const url of LIST_PAGES) {
+            const m = await measure(page, url);
+            record('T-L8', `${email} ${url}`, m.pageOverflow === 0 && m.pageWidthOverflow === 0, `はみ出し 縦${m.pageOverflow} 横${m.pageWidthOverflow}`);
         }
     }
 

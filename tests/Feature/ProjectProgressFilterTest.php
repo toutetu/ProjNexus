@@ -111,7 +111,8 @@ class ProjectProgressFilterTest extends TestCase
      */
     private function devList(array $query = []): array
     {
-        $response = $this->actingAs($this->hq)->get(route('projects.index', ['tab' => 'dev', ...$query], absolute: false));
+        // 案件をすべて1ページに表示するため、表示件数を最大にする（既定は5件）
+        $response = $this->actingAs($this->hq)->get(route('projects.index', ['tab' => 'dev', 'per_page' => 50, ...$query], absolute: false));
         $response->assertOk();
 
         return $response->viewData('page')['props']['projects'];

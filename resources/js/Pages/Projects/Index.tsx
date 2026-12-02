@@ -42,6 +42,9 @@ interface Props {
     assignees?: Array<{ id: number; name: string }>;
     budgetSummary?: BudgetSummary | null;
     tabCounts?: Record<ProjectTab, number>;
+    /** 1ページの表示件数と、選べる件数 */
+    perPage?: number;
+    perPageOptions?: number[];
     projects?: {
         data: ProjectListItem[];
         current_page: number;
@@ -543,6 +546,8 @@ export default function ProjectsIndex({
     assignees = [],
     budgetSummary,
     tabCounts,
+    perPage = 5,
+    perPageOptions = [5, 10, 20, 50],
     projects,
 }: Props) {
     const { flash } = usePage<PageProps>().props;
@@ -650,7 +655,8 @@ export default function ProjectsIndex({
         ...item,
         count: tabCounts?.[item.value] ?? 0,
     }));
-    const titleCount = tab === 'approval' ? approvalRows.length : projectRows.length;
+    // 上部のバーに表示する件数は、絞り込み後の全件数（ページ内に表示している件数ではない）
+    const titleCount = total;
     const showDetailHref = (id: number, detailTab: 'apply' | 'tasks' | 'budget'): string =>
         `${route('projects.show', id)}?detailTab=${detailTab}`;
 
@@ -807,6 +813,18 @@ export default function ProjectsIndex({
         });
     };
 
+    // 表示件数を変える。いまの絞り込みはそのままにして、1ページ目から表示し直す（選んだ件数はサーバーが覚える）
+    const changePerPage = (value: string) => {
+        const params = Object.fromEntries(new URLSearchParams(window.location.search));
+        delete params.page;
+        router.visit(route('projects.index'), {
+            data: { ...params, per_page: value },
+            preserveScroll: true,
+            preserveState: true,
+            replace: true,
+        });
+    };
+
     const approvalRowHref = (row: ApprovalProjectRow): string =>
         row.status === 'draft' && row.canEdit
             ? route('projects.edit', row.id)
@@ -815,6 +833,34 @@ export default function ProjectsIndex({
     return (
         <AuthenticatedLayout
             activeKey={activeKey}
+            compactHeader
+            pageSubtitle={
+                <>
+                    <span className="truncate">
+                        {TAB_SUBTITLE[tab]}
+                        <span className="mx-1.5">·</span>
+                        全{titleCount}件
+                    </span>
+                    {filter === 'pending' && (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FEE2E2] px-2.5 py-0.5 text-xs font-semibold text-[#991B1B]">
+                            <Inbox className="h-3.5 w-3.5" />
+                            承認待ち
+                        </span>
+                    )}
+                </>
+            }
+            headerAside={
+                tab === 'approval' ? (
+                    <Button
+                        size="sm"
+                        className="flex items-center gap-1.5"
+                        onClick={() => router.visit(route('projects.create'))}
+                    >
+                        <Plus className="h-4 w-4" />
+                        新規申請
+                    </Button>
+                ) : undefined
+            }
             breadcrumb={[
                 {
                     label:
@@ -847,36 +893,6 @@ export default function ProjectsIndex({
                 </div>
             )}
 
-            <div className="mb-5 flex items-start justify-between">
-                <div>
-                    <h1 className="flex items-center text-2xl font-bold tracking-tight text-brand-dark">
-                        <span className="mr-2.5 inline-block h-6 w-1 rounded-sm bg-brand-accent" />
-                        {PROJECT_LIST_PAGE_TITLE[tab]}
-                    </h1>
-                    <p className="mt-1 text-sm text-brand-muted">
-                        {TAB_SUBTITLE[tab]}
-                        <span className="mx-1.5">·</span>
-                        全{titleCount}件
-                    </p>
-                    {filter === 'pending' && (
-                        <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#FEE2E2] px-2.5 py-1 text-xs font-semibold text-[#991B1B]">
-                            <Inbox className="h-3.5 w-3.5" />
-                            承認待ち
-                        </span>
-                    )}
-                </div>
-                {tab === 'approval' && (
-                    <Button
-                        size="default"
-                        className="flex items-center gap-2"
-                        onClick={() => router.visit(route('projects.create'))}
-                    >
-                        <Plus className="h-4 w-4" />
-                        新規申請
-                    </Button>
-                )}
-            </div>
-
             <section className="overflow-hidden rounded-lg border border-brand-border bg-white shadow-sm">
                 <div className="border-b border-brand-border px-5">
                     <div className="flex items-center gap-4">
@@ -896,7 +912,7 @@ export default function ProjectsIndex({
                     </div>
                 </div>
                 {tab === 'approval' && (
-                    <div className="border-b border-brand-border px-5 py-3">
+                    <div className="border-b border-brand-border px-5 py-2">
                         <form
                             className="flex flex-wrap items-center gap-3"
                             onSubmit={(event) => {
@@ -999,7 +1015,7 @@ export default function ProjectsIndex({
                     </div>
                 )}
                 {tab === 'dev' && (
-                    <div className="border-b border-brand-border px-5 py-3">
+                    <div className="border-b border-brand-border px-5 py-2">
                         <form
                             className="flex flex-wrap items-center gap-3"
                             onSubmit={(event) => {
@@ -1108,33 +1124,34 @@ export default function ProjectsIndex({
                 )}
                 {tab === 'budget' && (
                     <>
-                        <div className="grid gap-3 border-b border-brand-border bg-brand-bg/40 px-5 py-4 md:grid-cols-4">
-                            <div className="rounded-lg border border-brand-border bg-white p-3">
+                        {/* 画面を開いたときに一覧の全体が見えるように、集計欄は項目名と値を1行に表示する */}
+                        <div className="grid gap-3 border-b border-brand-border bg-brand-bg/40 px-5 py-2 md:grid-cols-4">
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-2 rounded-lg border border-brand-border bg-white px-3 py-1.5">
                                 <p className="text-xs text-brand-muted">予算合計</p>
-                                <p className="mt-1 font-mono text-lg font-bold">
+                                <p className="font-mono text-lg font-bold">
                                     {formatCurrency(budgetSummary?.budgetTotal ?? 0)}
                                 </p>
                             </div>
-                            <div className="rounded-lg border border-brand-border bg-white p-3">
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-2 rounded-lg border border-brand-border bg-white px-3 py-1.5">
                                 <p className="text-xs text-brand-muted">実績合計</p>
-                                <p className="mt-1 font-mono text-lg font-bold text-brand-blue">
+                                <p className="font-mono text-lg font-bold text-brand-blue">
                                     {formatCurrency(budgetSummary?.actualTotal ?? 0)}
                                 </p>
                             </div>
-                            <div className="rounded-lg border border-brand-border bg-white p-3">
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-2 rounded-lg border border-brand-border bg-white px-3 py-1.5">
                                 <p className="text-xs text-brand-muted">平均消費率</p>
-                                <p className="mt-1 font-mono text-lg font-bold">
+                                <p className="font-mono text-lg font-bold">
                                     {(budgetSummary?.averageConsumptionRate ?? 0).toFixed(1)}%
                                 </p>
                             </div>
-                            <div className="rounded-lg border border-brand-border bg-white p-3">
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-2 rounded-lg border border-brand-border bg-white px-3 py-1.5">
                                 <p className="text-xs text-brand-muted">要注意案件</p>
-                                <p className="mt-1 font-mono text-lg font-bold text-[#92400E]">
+                                <p className="font-mono text-lg font-bold text-[#92400E]">
                                     {budgetSummary?.warningCount ?? 0}件
                                 </p>
                             </div>
                         </div>
-                        <div className="border-b border-brand-border px-5 py-3">
+                        <div className="border-b border-brand-border px-5 py-2">
                             <form
                                 className="flex flex-wrap items-center gap-3"
                                 onSubmit={(event) => {
@@ -1299,7 +1316,7 @@ export default function ProjectsIndex({
                                         )}
                                         onClick={() => router.visit(approvalRowHref(row))}
                                     >
-                                        <td className="px-5 py-3.5 font-medium text-brand-dark">
+                                        <td className="px-5 py-2.5 font-medium text-brand-dark">
                                             <Link
                                                 href={approvalRowHref(row)}
                                                 className="hover:text-brand-blue hover:underline"
@@ -1307,7 +1324,7 @@ export default function ProjectsIndex({
                                                 {row.title}
                                             </Link>
                                         </td>
-                                        <td className="px-4 py-3.5">
+                                        <td className="px-4 py-2.5">
                                             <div className="flex flex-wrap items-center gap-1.5">
                                                 <StatusPill status={row.status} />
                                                 {row.applicantSubmitsToHqDirect &&
@@ -1321,7 +1338,7 @@ export default function ProjectsIndex({
                                                     )}
                                             </div>
                                         </td>
-                                        <td className="px-4 py-3.5">
+                                        <td className="px-4 py-2.5">
                                             <ApprovalStepperMini
                                                 status={row.status}
                                                 rejectedAt={row.rejectedAt}
@@ -1334,13 +1351,13 @@ export default function ProjectsIndex({
                                                 }
                                             />
                                         </td>
-                                        <td className="px-4 py-3.5 text-brand-muted">
+                                        <td className="px-4 py-2.5 text-brand-muted">
                                             {row.appliedAt}
                                         </td>
-                                        <td className="px-4 py-3.5 text-brand-dark">
+                                        <td className="px-4 py-2.5 text-brand-dark">
                                             {row.department}
                                         </td>
-                                        <td className="px-4 py-3.5 text-brand-muted">
+                                        <td className="px-4 py-2.5 text-brand-muted">
                                             {row.updatedAt}
                                         </td>
                                     </tr>
@@ -1415,7 +1432,7 @@ export default function ProjectsIndex({
                                         className="cursor-pointer hover:bg-slate-50"
                                         onClick={() => router.visit(showDetailHref(row.id, 'tasks'))}
                                     >
-                                        <td className="px-5 py-3.5 font-medium text-brand-dark">
+                                        <td className="px-5 py-2.5 font-medium text-brand-dark">
                                             <Link
                                                 href={showDetailHref(row.id, 'tasks')}
                                                 className="hover:text-brand-blue hover:underline"
@@ -1434,10 +1451,10 @@ export default function ProjectsIndex({
                                                 </span>
                                             </div>
                                         </td>
-                                        <td className="px-4 py-3.5 text-brand-dark">
+                                        <td className="px-4 py-2.5 text-brand-dark">
                                             {row.department}
                                         </td>
-                                        <td className="px-4 py-3.5 text-brand-dark">
+                                        <td className="px-4 py-2.5 text-brand-dark">
                                             {row.primaryAssignee ? (
                                                 <div className="flex items-center gap-2">
                                                     <span
@@ -1454,7 +1471,7 @@ export default function ProjectsIndex({
                                                 '未設定'
                                             )}
                                         </td>
-                                        <td className="px-4 py-3.5 text-brand-dark">
+                                        <td className="px-4 py-2.5 text-brand-dark">
                                             <div className="flex items-center gap-2">
                                                 <div className="h-2 min-w-32 flex-1 overflow-hidden rounded-full bg-[#E9ECEF]">
                                                     <div
@@ -1474,7 +1491,7 @@ export default function ProjectsIndex({
                                                 {row.inProgressTaskCount ?? 0} / 未着手 {row.openTaskCount ?? 0}
                                             </div>
                                         </td>
-                                        <td className="px-4 py-3.5 text-brand-dark">
+                                        <td className="px-4 py-2.5 text-brand-dark">
                                             <div className={cn('text-sm', dueDateMeta(row.nearestTaskDueDate).className)}>
                                                 {dueDateMeta(row.nearestTaskDueDate).date}
                                             </div>
@@ -1484,7 +1501,7 @@ export default function ProjectsIndex({
                                                 </div>
                                             )}
                                         </td>
-                                        <td className="px-4 py-3.5 text-brand-muted">
+                                        <td className="px-4 py-2.5 text-brand-muted">
                                             {formatRelativeUpdatedAt(row.updatedAt)}
                                         </td>
                                     </tr>
@@ -1560,7 +1577,7 @@ export default function ProjectsIndex({
                                         className="cursor-pointer hover:bg-slate-50"
                                         onClick={() => router.visit(showDetailHref(row.id, 'budget'))}
                                     >
-                                        <td className="px-5 py-3.5 font-medium text-brand-dark">
+                                        <td className="px-5 py-2.5 font-medium text-brand-dark">
                                             <Link
                                                 href={showDetailHref(row.id, 'budget')}
                                                 className="hover:text-brand-blue hover:underline"
@@ -1582,16 +1599,16 @@ export default function ProjectsIndex({
                                                 )}
                                             </div>
                                         </td>
-                                        <td className="px-4 py-3.5 text-brand-dark">
+                                        <td className="px-4 py-2.5 text-brand-dark">
                                             {row.department}
                                         </td>
-                                        <td className="px-4 py-3.5 text-right font-mono text-brand-dark">
+                                        <td className="px-4 py-2.5 text-right font-mono text-brand-dark">
                                             {formatCurrency(row.budgetAmount)}
                                         </td>
-                                        <td className="px-4 py-3.5 text-right font-mono text-brand-dark">
+                                        <td className="px-4 py-2.5 text-right font-mono text-brand-dark">
                                             {formatCurrency(row.actualAmount)}
                                         </td>
-                                        <td className="px-4 py-3.5 text-brand-dark">
+                                        <td className="px-4 py-2.5 text-brand-dark">
                                             <div className="flex items-center gap-2">
                                                 <div className="h-2 min-w-32 flex-1 overflow-hidden rounded-full bg-[#E9ECEF]">
                                                     <div
@@ -1607,7 +1624,7 @@ export default function ProjectsIndex({
                                                 残 {formatCurrency(remaining)}
                                             </div>
                                         </td>
-                                        <td className="px-4 py-3.5 text-brand-muted">
+                                        <td className="px-4 py-2.5 text-brand-muted">
                                             {formatDate(row.updatedAt)}
                                         </td>
                                     </tr>
@@ -1617,9 +1634,26 @@ export default function ProjectsIndex({
                         </table>
                     )}
                 </div>
-                <div className="flex items-center justify-between border-t border-brand-border px-5 py-3 text-sm">
-                    <div className="text-brand-muted">
-                        {total}件中 {from}-{to}件を表示
+                <div className="flex items-center justify-between border-t border-brand-border px-5 py-2 text-sm">
+                    <div className="flex items-center gap-4 text-brand-muted">
+                        <span>
+                            {total}件中 {from}-{to}件を表示
+                        </span>
+                        <label className="flex items-center gap-1.5 text-xs">
+                            表示件数
+                            <select
+                                aria-label="表示件数"
+                                value={String(perPage)}
+                                onChange={(event) => changePerPage(event.currentTarget.value)}
+                                className="rounded-md border border-brand-border bg-white py-1 pl-2 pr-7 text-xs text-brand-dark focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+                            >
+                                {perPageOptions.map((count) => (
+                                    <option key={count} value={count}>
+                                        {count}件
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
                     </div>
                     <div className="flex items-center gap-1">
                         <button
@@ -1650,7 +1684,7 @@ export default function ProjectsIndex({
 
 
             {tab === 'approval' && (
-                <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-brand-muted">
+                <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-brand-muted">
                     <StatusPill status="draft" />
                     <StatusPill status="pending_dept" />
                     <StatusPill status="pending_hq" />
@@ -1660,7 +1694,7 @@ export default function ProjectsIndex({
                 </div>
             )}
             {tab === 'dev' && (
-                <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-brand-muted">
+                <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-brand-muted">
                     <span className="flex items-center gap-1.5">
                         <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-600">
                             未着手

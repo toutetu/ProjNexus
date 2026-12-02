@@ -266,7 +266,15 @@ export default function MemberTasksIndex({
     return (
         <AuthenticatedLayout
             activeKey="tasks"
+            compactHeader
             contentMaxWidthClass="max-w-[1500px]"
+            pageSubtitle={[...subtitleParts, '完了は直近30日分のみ表示'].join(' · ')}
+            headerAside={
+                // 幅が広いとき（xl 以上）は上部のバーに、狭いときは内容の先頭に表示する
+                <div className="hidden xl:block">
+                    <ViewToggle value={view} onChange={(next) => navigate({ view: next })} />
+                </div>
+            }
             breadcrumb={[
                 { label: '開発管理', icon: GitBranch },
                 { label: 'タスク一覧' },
@@ -275,24 +283,8 @@ export default function MemberTasksIndex({
             <Head title="タスク一覧" />
 
             <div>
-                <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                        <h1 className="flex items-center text-2xl font-bold tracking-tight text-brand-dark">
-                            <span
-                                className="mr-2.5 inline-block h-6 w-1 rounded-sm bg-brand-accent"
-                                aria-hidden
-                            />
-                            タスク一覧
-                        </h1>
-                        <p className="mt-1 text-sm text-brand-muted">{subtitleParts.join(' · ')}</p>
-                    </div>
-                    <div className="flex flex-col items-end gap-2">
-                        <ViewToggle
-                            value={view}
-                            onChange={(next) => navigate({ view: next })}
-                        />
-                        <p className="text-xs text-brand-muted">完了は直近30日分のみ表示</p>
-                    </div>
+                <div className="mb-3 flex justify-end xl:hidden">
+                    <ViewToggle value={view} onChange={(next) => navigate({ view: next })} />
                 </div>
 
                 <div className="mb-5 space-y-2 rounded-lg border border-brand-border bg-brand-bg/30 p-4">

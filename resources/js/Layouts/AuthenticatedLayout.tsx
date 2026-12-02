@@ -18,11 +18,16 @@ interface AuthenticatedLayoutProps {
      * ページの内容は、先頭の要素に `fit:min-h-0 fit:flex-1` を付けて高さを受け取る。
      */
     fitScreen?: boolean;
+    /**
+     * 見出しを上部のバーに表示し、余白を詰めるページ（一覧画面など）。
+     * 高さは合わせず、従来どおりページを縦にスクロールする。`fitScreen` のページは、この指定を含む。
+     */
+    compactHeader?: boolean;
     /** 上部のバーに表示するページ名（パンくずがないページ。パンくずがあるページは、最後の項目がページ名になる） */
     pageTitle?: string;
-    /** 上部のバーで、ページ名に続けて表示する補足（対象、集計期間など） */
-    pageSubtitle?: string;
-    /** 上部のバーの右側（アイコンの左）に表示する内容（最終更新など） */
+    /** 上部のバーで、ページ名に続けて表示する補足（対象、件数、集計期間など） */
+    pageSubtitle?: ReactNode;
+    /** 上部のバーの右側（アイコンの左）に表示する内容（最終更新、ページの主な操作など） */
     headerAside?: ReactNode;
 }
 
@@ -31,6 +36,7 @@ export default function AuthenticatedLayout({
     activeKey = null,
     contentMaxWidthClass,
     fitScreen = false,
+    compactHeader = false,
     pageTitle,
     pageSubtitle,
     headerAside,
@@ -66,7 +72,7 @@ export default function AuthenticatedLayout({
                     title={pageTitle}
                     subtitle={pageSubtitle}
                     aside={headerAside}
-                    titleMode={fitScreen}
+                    titleMode={fitScreen || compactHeader}
                 />
                 {!sidebarOpen && (
                     <div className="group absolute left-3 top-3 z-20">
@@ -86,7 +92,10 @@ export default function AuthenticatedLayout({
 
                 <div
                     data-scroll-container
-                    className={cn('flex-1', fitScreen ? 'overflow-y-auto px-6 py-4' : 'overflow-y-scroll p-6')}
+                    className={cn(
+                        'flex-1',
+                        fitScreen ? 'overflow-y-auto px-6 py-4' : compactHeader ? 'overflow-y-scroll px-6 py-4' : 'overflow-y-scroll p-6',
+                    )}
                 >
                     <div
                         className={cn(

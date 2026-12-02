@@ -11,9 +11,9 @@ interface HeaderProps {
     leftInset?: boolean;
     /** ページ名（パンくずがないページで表示する） */
     title?: string;
-    /** ページ名に続けて表示する補足（対象、集計期間など） */
-    subtitle?: string;
-    /** 右側のアイコンの左に表示する内容（最終更新など） */
+    /** ページ名に続けて表示する補足（対象、件数、集計期間など） */
+    subtitle?: ReactNode;
+    /** 右側のアイコンの左に表示する内容（最終更新、ページの主な操作など） */
     aside?: ReactNode;
     /** 見出しをこのバーに表示するページ。パンくずの最後の項目を、ページ名として強調する */
     titleMode?: boolean;
@@ -24,12 +24,19 @@ export default function Header({ breadcrumb, leftInset = false, title, subtitle,
 
     return (
         <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b border-brand-border bg-white px-6">
-            <div className={cn('flex min-w-0 items-baseline gap-4', leftInset && 'pl-12')}>
+            {/* 見出しを表示するページでは、幅が狭いときに右側の操作と重ならないように、はみ出した分を隠す */}
+            <div className={cn('flex min-w-0 items-baseline gap-4', titleMode && 'overflow-hidden', leftInset && 'pl-12')}>
                 <Breadcrumb items={breadcrumb} titleLast={titleMode} />
                 {title && breadcrumb.length === 0 && (
                     <h1 className="shrink-0 text-base font-bold text-brand-dark">{title}</h1>
                 )}
-                {subtitle && <p className="truncate text-[13px] text-brand-muted">{subtitle}</p>}
+                {typeof subtitle === 'string' ? (
+                    <p className="truncate text-[13px] text-brand-muted">{subtitle}</p>
+                ) : (
+                    subtitle && (
+                        <div className="flex min-w-0 items-center gap-2 text-[13px] text-brand-muted">{subtitle}</div>
+                    )
+                )}
             </div>
 
             <div className="flex shrink-0 items-center gap-3">

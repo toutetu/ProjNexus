@@ -124,7 +124,9 @@ export default function NotificationsIndex({ notifications }: Props) {
     return (
         <AuthenticatedLayout
             activeKey="notifications"
-            breadcrumb={[{ label: '通知' }]}
+            compactHeader
+            pageSubtitle={`全${notifications.meta.total}件`}
+            breadcrumb={[{ label: '通知一覧' }]}
         >
             <Head title="通知一覧" />
 
@@ -133,16 +135,6 @@ export default function NotificationsIndex({ notifications }: Props) {
                     {flash.error}
                 </div>
             )}
-
-            <div className="mb-5">
-                <h1 className="flex items-center text-2xl font-bold tracking-tight text-brand-dark">
-                    <span className="mr-2.5 inline-block h-6 w-1 rounded-sm bg-brand-accent" />
-                    通知一覧
-                </h1>
-                <p className="mt-1 text-sm text-brand-muted">
-                    全{notifications.meta.total}件
-                </p>
-            </div>
 
             <section className="overflow-hidden rounded-lg border border-brand-border bg-white shadow-sm">
                 {notifications.data.length === 0 ? (
