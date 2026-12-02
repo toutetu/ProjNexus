@@ -1,6 +1,8 @@
 import { Link, usePage } from '@inertiajs/react';
 import { Bell, BookOpen, LogOut } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 
 import Breadcrumb from '@/Components/Layout/Breadcrumb';
 import { cn } from '@/lib/utils';
@@ -31,17 +33,58 @@ export default function Header({
     truncateTitle = false,
 }: HeaderProps) {
     const unread = usePage<PageProps>().props.unreadNotificationCount ?? 0;
+    const headerRef = useRef<HTMLElement>(null);
+    // 補足は、文字列のとき p、要素のとき div で描画する。どちらにも付けられるように、両方の型を合わせて持つ
+    const subtitleRef = useRef<HTMLParagraphElement & HTMLDivElement>(null);
+    const asideGroupRef = useRef<HTMLDivElement>(null);
+    // パンくずに、ページ名の幅を測り直させる合図（ページ名を省略するページだけで使う）
+    const [remeasureKey, setRemeasureKey] = useState(0);
+    // 補足の描き方（文字列は p、要素は div）が変わると、監視する要素も入れ替わるため、effect の依存に加える
+    const subtitleKind = typeof subtitle === 'string' ? 'text' : subtitle ? 'element' : 'none';
+
+    // ページ名に使える幅は、バーの幅と、補足・右側の大きさで決まる。これらの大きさが変わったときと、
+    // Web フォントの読み込みが完了したとき（文字の幅が変わる）に、パンくずに測り直させる。
+    // 監視する3つの要素は、パンくずの項目を表示・非表示にしても大きさが変わらない
+    // （補足と右側は shrink-0 で縮まず、バーの幅は内容に依存しない）ため、監視と測り直しのループにはならない。
+    useEffect(() => {
+        if (!truncateTitle) return;
+
+        let active = true;
+        // React 18 では、ResizeObserver のコールバックの中の更新は、表示の後に回ることがある。
+        // flushSync で同期して描画し、大きさが変わった直後の表示から、パンくずの表示をそろえる
+        const remeasure = () => {
+            if (!active) return;
+            flushSync(() => setRemeasureKey((key) => key + 1));
+        };
+
+        const observer = new ResizeObserver(remeasure);
+        for (const element of [headerRef.current, subtitleRef.current, asideGroupRef.current]) {
+            if (element) observer.observe(element);
+        }
+        document.fonts?.ready.then(remeasure);
+
+        return () => {
+            active = false;
+            observer.disconnect();
+        };
+    }, [truncateTitle, subtitleKind]);
 
     return (
-        <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b border-brand-border bg-white px-6">
+        <header ref={headerRef} className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b border-brand-border bg-white px-6">
             {/* 見出しを表示するページでは、幅が狭いときに右側の操作と重ならないように、はみ出した分を隠す */}
             <div className={cn('flex min-w-0 items-baseline gap-4', titleMode && 'overflow-hidden', leftInset && 'pl-12')}>
-                <Breadcrumb items={breadcrumb} titleLast={titleMode} truncateLast={truncateTitle} />
+                <Breadcrumb
+                    items={breadcrumb}
+                    titleLast={titleMode}
+                    truncateLast={truncateTitle}
+                    remeasureKey={remeasureKey}
+                />
                 {title && breadcrumb.length === 0 && (
                     <h1 className="shrink-0 text-base font-bold text-brand-dark">{title}</h1>
                 )}
                 {typeof subtitle === 'string' ? (
                     <p
+                        ref={subtitleRef}
                         className={cn(
                             'text-[13px] text-brand-muted',
                             truncateTitle ? 'shrink-0 whitespace-nowrap' : 'truncate',
@@ -52,6 +95,7 @@ export default function Header({
                 ) : (
                     subtitle && (
                         <div
+                            ref={subtitleRef}
                             className={cn(
                                 'flex items-center gap-2 text-[13px] text-brand-muted',
                                 truncateTitle ? 'shrink-0 whitespace-nowrap' : 'min-w-0',
@@ -63,7 +107,7 @@ export default function Header({
                 )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-3">
+            <div ref={asideGroupRef} className="flex shrink-0 items-center gap-3">
                 {aside && <div className="whitespace-nowrap text-xs text-brand-muted">{aside}</div>}
                 <div className="group relative">
                     <a
