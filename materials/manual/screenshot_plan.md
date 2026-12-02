@@ -80,9 +80,9 @@
 
 | # | ファイル名 | 撮影画面 | ログイン | URL | 撮影範囲・準備 | 用途 |
 |---|---|---|---|---|---|---|
-| 38 | dashboard.png | ダッシュボード（S-02） | hq | `/dashboard` | 全体（部門別・月次グラフ、70% 超の案件） | 詳細版 FAQ Q9 補足 |
-| 38a | dashboard_departments.png | 部門別分析（S-02a） | hq | `/dashboard/departments` | 全体（直近12か月。集計カード、部門別グラフ、表） | 詳細版 FAQ Q9 補足 |
-| 38b | dashboard_trend.png | 月次分析（S-02b） | hq | `/dashboard/trend` | 全体（全部門、直近6か月、累計） | 詳細版 FAQ Q9 補足 |
+| 38 | dashboard.png | ダッシュボード（S-02） | hq | `/dashboard` | 表示領域（幅 1536 × 高さ 695。KPI、部門別・月次グラフ、70% 超の案件） | 詳細版 FAQ Q9 補足 |
+| 38a | dashboard_departments.png | 部門別分析（S-02a） | hq | `/dashboard/departments` | 表示領域（幅 1536 × 高さ 695。直近12か月。集計値、部門別グラフ、表） | 詳細版 FAQ Q9 補足 |
+| 38b | dashboard_trend.png | 月次分析（S-02b） | hq | `/dashboard/trend` | 表示領域（幅 1536 × 高さ 695。全部門、直近6か月、累計） | 詳細版 FAQ Q9 補足 |
 | 39 | member_tasks_hq_select_dept.png | 本部・部門未選択時 | hq | `/member-tasks` | 「部門を選択してください」のプレースホルダ表示 | 詳細版 §4.6 |
 | 40 | task_history_expand.png | タスク変更履歴 | applicant | 承認済案件 `/projects/{id}?detailTab=tasks` | 1 タスク行をクリック展開して `task_histories` の時系列が出た状態 | 詳細版 §4.8 |
 | 41 | projects_create_dept_manager.png | 部門管理者の新規申請 | dept | `/projects/create` | 「申請フロー」インジケータが本部直行になっている画面 | 詳細版 §5.3 |

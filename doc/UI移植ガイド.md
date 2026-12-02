@@ -117,7 +117,7 @@
 | `86–100%` | 注意 | `#F59E0B`（一部画面は `#EDB100`） | `#92400E` |
 | `>100%` | 超過 | `#E60013` | `#E60013` |
 
-主な定義は [`BudgetActualDialog.tsx:37-45`](../resources/js/Components/Modals/BudgetActualDialog.tsx#L37-L45)、[`Projects/Index.tsx:303-314`](../resources/js/Pages/Projects/Index.tsx#L303-L314)、[`Projects/Show.tsx:159-167`](../resources/js/Pages/Projects/Show.tsx#L159-L167)、[`BudgetAlertTable.tsx:18-23`](../resources/js/Components/Dashboard/BudgetAlertTable.tsx#L18-L23)。
+主な定義は [`BudgetActualDialog.tsx:37-45`](../resources/js/Components/Modals/BudgetActualDialog.tsx#L37-L45)、[`Projects/Index.tsx:303-314`](../resources/js/Pages/Projects/Index.tsx#L303-L314)、[`Projects/Show.tsx:159-167`](../resources/js/Pages/Projects/Show.tsx#L159-L167)、[`BudgetAlertList.tsx:21-26`](../resources/js/Components/Dashboard/BudgetAlertList.tsx#L21-L26)。
 
 注意点として、現在は `60%` を青にする実装と緑にする実装が混在する。また注意色も `#F59E0B` と `brand-accent (#EDB100)` が混在する。上表は設計資料と多数側の意図に合わせた移植推奨値であり、移植時に共通関数へ一本化する。
 

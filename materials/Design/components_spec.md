@@ -174,11 +174,11 @@ interface KpiCardProps {
 **配置**: `resources/js/Components/Dashboard/BudgetTrendChart.tsx`
 **実装**: Recharts `ComposedChart` + `ReferenceLine(y=70)`（警告ライン）
 
-### BudgetAlertTable
-**役割**: 消費率 70% 超の案件リスト表示。
-**配置**: `resources/js/Components/Dashboard/BudgetAlertTable.tsx`
-**列**: 案件名 / 部門 / 予算 / 実績 / 消費率 / 操作
-**遷移**: 行アクションから `projects/{id}?detailTab=budget`
+### BudgetAlertList
+**役割**: 消費率 70% 超の案件の一覧。グラフと横に並べるため、縦の一覧で表示する（2026-12 に `BudgetAlertTable` から変更）。
+**配置**: `resources/js/Components/Dashboard/BudgetAlertList.tsx`
+**項目**: 案件名 / 消費率 / 消費率バー / 部門 / 実績・予算
+**遷移**: 行のクリックで `projects/{id}?detailTab=budget`
 
 ---
 
