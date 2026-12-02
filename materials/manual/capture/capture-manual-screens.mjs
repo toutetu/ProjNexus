@@ -330,8 +330,11 @@ async function main() {
     await login(context, page, 'applicant@example.com');
     await page.goto(`${BASE}/projects/${ids.approved}?detailTab=tasks`, { waitUntil: 'domcontentloaded' });
     await waitInertia(page);
-    await page.getByText('基本設計ドキュメントの作成').first().click();
+    // シードの PRJ-SEED-0011 にある、変更履歴が複数件あるタスク（database/seeders/Demo/DemoTaskBuilder.php）
+    await page.getByText('基本設計：承認ワークフローの画面・データ設計').first().click();
     await page.getByRole('button', { name: /変更履歴/ }).click();
+    // 展開した履歴がモーダルの下に隠れないように、最後の履歴まで送る
+    await page.getByRole('dialog').locator('div.bg-gray-50').last().scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
     await shot(page, '40_task_history_expand.png');
     await closeRadixDialog(page);
