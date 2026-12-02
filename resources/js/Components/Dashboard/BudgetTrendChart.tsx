@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 
 import BudgetTooltipContent from './BudgetTooltipContent';
+import ChartEmptyState from './ChartEmptyState';
 import { BUDGET_COLORS } from './budgetChartStyle';
 
 interface BudgetTrendPoint {
@@ -19,7 +20,10 @@ interface BudgetTrendPoint {
 }
 
 interface BudgetTrendChartProps {
+    /** 各月末時点の累計予算と累計実績（円）。最後の要素が今月 */
     data: BudgetTrendPoint[];
+    /** 集計対象の承認済み案件がないとき true（グラフの代わりにメッセージを表示する） */
+    empty?: boolean;
 }
 
 interface ChartRow {
@@ -30,9 +34,6 @@ interface ChartRow {
     actualSolid: number | null;
     actualDashed: number | null;
 }
-
-const Y_DOMAIN: [number, number] = [200, 650];
-const Y_TICKS = [200, 300, 400, 500, 600];
 
 const toMan = (yen: number): number => yen / 10000;
 
@@ -57,7 +58,7 @@ function buildRows(data: BudgetTrendPoint[]): ChartRow[] {
     });
 }
 
-export default function BudgetTrendChart({ data }: BudgetTrendChartProps) {
+export default function BudgetTrendChart({ data, empty = false }: BudgetTrendChartProps) {
     const rows = buildRows(data);
     const lastIndex = data.length - 1;
 
@@ -81,12 +82,25 @@ export default function BudgetTrendChart({ data }: BudgetTrendChartProps) {
             );
         };
 
+    const header = (
+        <div className="mb-3">
+            <h2 className="text-lg font-semibold text-brand-dark">月次 予算と実績（累計）</h2>
+            <p className="mt-0.5 text-xs text-brand-muted">各月末時点の累計・点線は今月（集計中）（万円）</p>
+        </div>
+    );
+
+    if (empty) {
+        return (
+            <div className="relative rounded-lg border border-brand-border bg-white p-5 shadow-sm">
+                {header}
+                <ChartEmptyState />
+            </div>
+        );
+    }
+
     return (
         <div className="relative rounded-lg border border-brand-border bg-white p-5 shadow-sm">
-            <div className="mb-3">
-                <h2 className="text-lg font-semibold text-brand-dark">月次 予算と実績</h2>
-                <p className="mt-0.5 text-xs text-brand-muted">点線は今月（集計中）（万円）</p>
-            </div>
+            {header}
             <div className="mb-2 flex flex-wrap gap-3 text-xs text-brand-muted">
                 <span className="flex items-center gap-1">
                     <svg width="22" height="10" aria-hidden="true">
@@ -130,9 +144,9 @@ export default function BudgetTrendChart({ data }: BudgetTrendChartProps) {
                             tick={{ fill: '#6C757D', fontSize: 11 }}
                         />
                         <YAxis
-                            width={36}
-                            domain={Y_DOMAIN}
-                            ticks={Y_TICKS}
+                            width={48}
+                            domain={[0, 'auto']}
+                            allowDecimals={false}
                             tickFormatter={(value: number) => value.toLocaleString('ja-JP')}
                             tick={{ fill: '#6C757D', fontSize: 12 }}
                         />

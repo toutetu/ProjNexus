@@ -4,9 +4,9 @@
 
 提出は、ER図をPDF形式で作成して提出すること
 
-## テーブル一覧（PoC：業務10テーブル）
+## テーブル一覧（業務11テーブル）
 
-`system_spec.md` §5 の **業務コア9**（`project_attachments` を除く）に、**案件申請のファイル添付**用の `project_attachments` を加えた **計10** を PoC の業務スコープとする。
+`system_spec.md` §5 の **業務コア9**（`project_attachments` を除く）に、**案件申請のファイル添付**用の `project_attachments` と、**実績明細**の `budget_actuals`（2026-12 追加）を加えた **計11** を業務スコープとする。
 
 | # | テーブル名 | 説明 |
 |---|--------|------|
@@ -20,6 +20,7 @@
 | 8 | project_budget_histories | 予算実績（`actual_amount`）更新の監査 |
 | 9 | notifications | アプリ内通知 |
 | 10 | project_attachments | 案件申請のファイル添付（`storage/app/project_attachments/`） |
+| 11 | budget_actuals | 実績明細（計上日・発生元・外部ID）。`projects.actual_amount` は明細の合計 |
 
 ### 補足（図に含めないテーブル）
 
@@ -39,15 +40,13 @@
 
 | テーブル | 用途 | 既存テーブルへの影響 |
 |---------|------|-----------------|
-| **budget_actuals** | **予算実績の追加方式（監査証跡・内訳分析）**。1支出=1行 INSERT し、`projects.actual_amount` は `SUM()` で集計 | project_id で参照。`projects.actual_amount` を冗長カラム（集計キャッシュ）扱いに変更 |
 | milestones | マイルストーン管理・ガントチャート | tasks.milestone_id で参照 |
 | project_members | 案件へのメンバーアサイン | project_id + user_id の中間テーブル |
 | budget_items | 費目別予算管理（`budget_actuals` と組み合わせて費目ごとの予算・実績管理） | project_id で参照 |
 | task_attachments | タスクへのファイル添付 | task_id で参照 |
 | project_comments | 案件レベルのコメント | project_id で参照 |
 
-> **課題1 の方針**：予算実績は `projects.actual_amount` の **上書き方式** で運用する（最小要件「案件単位の総額で可」に準拠）。  
-> **課題2 の拡張**：`budget_actuals` テーブルを追加し、支出ごとに履歴を積み上げる **追加方式** に拡張。監査証跡・カテゴリ別内訳・誤入力耐性を獲得する。
+> **実績の持ち方（2026-12 変更）**：課題2 で計画していた `budget_actuals` を実装し、実績を明細で積み上げる **追加方式** に移行した。`projects.actual_amount` は明細の合計を保存する列として残す。実績入力の画面は累計額の入力のままで、差額を明細として登録する。詳細は `materials/Design/budget-actuals/01-database-design.md`。費目・用途・メモの列は、支出明細の入力画面を作るときに追加する。
 
 
 ## ER図
@@ -157,6 +156,18 @@ erDiagram
     timestamp created_at
     timestamp updated_at
   }
+  budget_actuals {
+    bigint id PK
+    bigint project_id FK "対象案件"
+    decimal amount "計上額(負の値は訂正)"
+    date applied_on "計上日(月次集計の基準)"
+    string source "発生元 manual / accounting"
+    string external_id "発生元での識別子(nullable)"
+    string description "摘要(nullable)"
+    bigint created_by FK "登録者(nullable)"
+    timestamp created_at
+    timestamp updated_at
+  }
   project_attachments {
     bigint id PK
     bigint project_id FK "対象案件"
@@ -194,11 +205,13 @@ erDiagram
   users ||--o{ task_comments : "投稿"
   users ||--o{ task_histories : "変更"
   users ||--o{ project_budget_histories : "予算更新"
+  users ||--o{ budget_actuals : "実績登録"
   users ||--o{ project_attachments : "添付アップロード"
   users ||--o{ notifications : "受信"
   projects ||--o{ approvals : "承認履歴"
   projects ||--o{ tasks : "タスク"
   projects ||--o{ project_budget_histories : "予算実績履歴"
+  projects ||--o{ budget_actuals : "実績明細"
   projects ||--o{ project_attachments : "ファイル添付"
   projects ||--o{ notifications : "通知"
   projects o|--o{ projects : "再申請"
@@ -238,10 +251,21 @@ erDiagram
 | 項目 | 内容 |
 |------|------|
 | Eloquent | `App\Models\ProjectBudgetHistory`（テーブル名 `project_budget_histories`） |
-| 記録タイミング | `BudgetController@update` で `actual_amount` を更新したとき（値が変わった場合のみ） |
+| 記録タイミング | `BudgetController@update` で累計額が変わったとき（`BudgetActualService::recordManualTotal` が実績明細と一緒に記録する） |
 | 記録内容 | `old_actual_amount` / `new_actual_amount` / `user_id` / `created_at` |
 | 表示先 | `Projects/Show` の履歴タブ（「予算実績を更新」イベントとして時系列表示） |
 | 型 | `old_actual_amount` / `new_actual_amount` は migration 上 **unsignedBigInteger**（`projects.actual_amount` の decimal(15,2) とは型が異なる。円の整数表現として運用） |
+
+### budget_actuals（実装対応）
+
+| 項目 | 内容 |
+|------|------|
+| Eloquent | `App\Models\BudgetActual`。発生元は `App\Enums\BudgetActualSource`（`manual` / `accounting`）。計上日は `App\Casts\DateOnly` で `Y-m-d` のまま保存 |
+| 書き込み | `App\Services\BudgetActualService` だけが行う（シーダーと移行処理を除く）。登録と同じトランザクションで `projects.actual_amount` を明細の合計に更新する |
+| 制約 | (`project_id`, `applied_on`) にインデックス、(`source`, `external_id`) に一意制約。案件の削除で明細も削除 |
+| 集計 | ダッシュボードの月次グラフは `applied_on` で月を判定する（`DashboardController`） |
+| 移行 | migration `2026_12_01_100000_create_budget_actuals_table` が、既存の実績額を更新履歴と残額から明細に移す |
+| 設計 | `materials/Design/budget-actuals/01-database-design.md` |
 
 ---
 
@@ -393,18 +417,17 @@ projects.status が approved になった時点で以下が解禁される：
 - `actual_amount`: 実績額
 - 消費率: `actual_amount / budget_amount × 100` で算出
 
-### 課題1（PoC）- 上書き方式
-- `projects.actual_amount` をユーザーが直接更新（累計額を入力）
-- 支出内訳は保持しないが、更新監査のため `project_budget_histories` に更新履歴を保存
-- 最小要件「案件単位の総額で可」を満たす最小構成
-- S-11 予算実績入力モーダルは「実績額（円）」の単一入力欄
+### 現在の実装 - 実績明細の追加方式（2026-12 から）
+- 実績は `budget_actuals` に明細として積み上げる。`projects.actual_amount` は明細の合計を保存する列
+- S-11 予算実績入力モーダルは「実績額（円）」の単一入力欄のまま。入力された累計額と現在の合計の差額を、明細1件として登録する（計上日は入力日）
+- 更新監査のため、`project_budget_histories` にも累計額の変更を記録する（従来どおり）
+- ダッシュボードの月次グラフは、明細の計上日で月別に集計する（累計予算と累計実績）
 
-### 課題2（将来拡張）- 追加方式
-- `budget_actuals` テーブルを追加し、1 支出 = 1 行 INSERT
-- `projects.actual_amount` は `SUM(budget_actuals.amount)` の集計結果として自動更新
-- カテゴリ（外注費/ライセンス/機材費/その他）・用途・適用日・メモを記録
-- S-11 は「今回の支出額」を入力する形式に拡張
+### 以前の実装 - 上書き方式（課題1）
+- `projects.actual_amount` をユーザーが直接更新（累計額を入力）し、`project_budget_histories` に更新履歴を保存していた
+- 既存の実績額は、migration で明細に移行した
 
-### さらに将来の拡張
+### 今後の拡張
+- 支出明細の入力画面（S-11 の「今回の支出額」形式）→ `budget_actuals` に費目・用途・メモの列を追加
 - 費目別予算管理 → `budget_items` テーブル追加
-- 月次予算管理 → `budget_actuals.applied_on` での月次集計
+- 会計システムとの連携 → `budget_actuals.source = accounting` の明細として取り込む（`materials/Design/budget-actuals/04-accounting-integration.md`）

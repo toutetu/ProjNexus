@@ -74,10 +74,11 @@ if (! $idsOnly) {
     // 予算超過（#37）はシードの PRJ-SEED-0017・0018 がすでに 100% を超えているため調整しない
 
     $today = Carbon::today();
+    // 開発タブの期限色（#36）用。いずれも投入日によらず未完了のまま残るタスク（seed_scenarios.md の4章）
     $targets = [
-        ['code' => 'PRJ-SEED-0011', 'title' => '要件レビュー会の準備', 'due' => $today->copy()->subDays(5)],
-        ['code' => 'PRJ-SEED-0011', 'title' => '仕様レビュー指摘の整理', 'due' => $today->copy()->addDays(10)],
-        ['code' => 'PRJ-SEED-0011', 'title' => '基本設計ドキュメントの作成', 'due' => $today->copy()->addDays(25)],
+        ['code' => 'PRJ-SEED-0011', 'title' => '業務フロー確認会の準備', 'due' => $today->copy()->subDays(5)],
+        ['code' => 'PRJ-SEED-0011', 'title' => '改善：承認ワークフローの操作性改善（利用者要望）', 'due' => $today->copy()->addDays(10)],
+        ['code' => 'PRJ-SEED-0011', 'title' => 'バックログ：追加要望の整理', 'due' => $today->copy()->addDays(25)],
     ];
 
     foreach ($targets as $row) {
@@ -85,7 +86,7 @@ if (! $idsOnly) {
         if ($projectId === null) {
             continue;
         }
-        // シードのタスク名は「[案件コード] タイトル」の形なので後方一致で探す
+        // 旧版のシードはタスク名に「[案件コード] 」が付いていたため、後方一致で探す
         ProjectWorkItem::query()
             ->where('project_id', $projectId)
             ->where('title', 'like', '%'.$row['title'])

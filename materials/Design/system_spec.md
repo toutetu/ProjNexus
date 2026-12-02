@@ -15,7 +15,7 @@
 
 - 申請・承認フロー（申請 → 部門承認 → 本部承認）
 - 承認済案件のタスク管理（**Backlog 風・4値運用**：未着手 / 進行中 / 確認待ち / 完了）
-- 案件単位の予算・実績管理（**上書き方式**：`projects.actual_amount` を直接更新）
+- 案件単位の予算・実績管理（実績は明細 `budget_actuals` に積み上げ、`projects.actual_amount` は合計。入力画面は累計額の入力）
 - ロール別データアクセス制御
 - アプリ内通知
 - 承認ステッパー UI（課題2 扱いだが低コストのため実装）
@@ -25,13 +25,13 @@
 
 - タスク完了の確認工程（実装者が `resolved` で完了報告 → 確認者が `closed` で承認・`reviewer_id`）
 - **S-14 タスク一覧**（カンバン / メンバー別 / 一覧の3ビュー・ロール別初期表示）
-- **S-02 ダッシュボード**（`/dashboard`。Recharts で KPI / 部門別進捗 / 予算推移 / 予算70%超案件など）
+- **S-02 ダッシュボード**（`/dashboard`。Recharts で KPI / 部門別の予算と実績 / 月次の予算と実績（累計）/ 予算70%超案件）
 - タスク詳細画面（S-09、編集は S-10 モーダルで代替）
 
 ### 実装しない（課題2・後回し）
 
 
-- **予算実績の追加方式**（`budget_actuals` テーブルで支出内訳を履歴管理）
+- 支出明細の入力画面（費目・用途を1件ずつ入力する。実績明細 `budget_actuals` の土台は 2026-12 に実装済み）
 - 予算アラート通知（86% / 100% 閾値超過で通知）
 - 外部ツール連携
 - 本部ロールへアカウント追加機能
@@ -132,13 +132,13 @@
 | task_comments | タスクコメント |
 | task_histories | 変更履歴（`TaskHistoryService` が自動記録） |
 | project_budget_histories | `actual_amount` 更新の before/after・更新者・日時 |
+| budget_actuals | 実績明細（計上日・発生元・外部ID）。`projects.actual_amount` は明細の合計 |
 | notifications | アプリ内通知 |
 
 ### 将来追加テーブル（計画）
 
 | テーブル | 用途 |
 |---|---|
-| **budget_actuals** | 予算実績の追加方式（1支出1行）。`projects.actual_amount` は集計キャッシュ化へ |
 | milestones / project_members / budget_items / 各種 attachments | 機能拡張時に追加 |
 
 ### マイグレーション運用（事実ルール）
@@ -152,10 +152,10 @@
 
 - **却下 → 再申請**: 新規 `projects` 行。`parent_project_id` で連鎖、`revision` で回数
 - **部門管理者が申請者**: 部門承認スキップ → `pending_hq` 直行
-- **予算（課題1）**: 申請時 `estimated_amount` → 本部承認で `budget_amount` 確定（転記）→ `actual_amount` は **上書き**
-- **予算履歴（課題1）**: `project_budget_histories` に記録し案件詳細の履歴タブへ
-- **予算（課題2・未採用時）**: `budget_actuals` + `actual_amount` を SUM キャッシュに移行する想定
-- **消費率**: DB カラムではなく `actual_amount / budget_amount * 100` で算出
+- **予算**: 申請時 `estimated_amount` → 本部承認で `budget_amount` 確定（転記）→ 実績は `budget_actuals` に明細で積み上げ、`actual_amount` は明細の合計（`BudgetActualService`）
+- **予算履歴**: 累計額の変更を `project_budget_histories` に記録し案件詳細の履歴タブへ
+- **月次集計**: ダッシュボードの月次グラフは、明細の計上日（`applied_on`）で月を判定する。定義は `materials/Design/budget-actuals/02-aggregation.md`
+- **消費率**: DB カラムではなく `actual_amount / budget_amount * 100` で算出。しきい値との比較は割り算を使わない（`Project::scopeConsumptionAtLeast`。SQLite の整数の割り算による切り捨てを避ける）
 - **タスク 4 値・遷移**:
   - `open`（未着手）/ `in_progress` / `resolved`（確認待ち）/ `closed`（完了）
   - 担当者（`assignee_id`）: `in_progress → resolved`

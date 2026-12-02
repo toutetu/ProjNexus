@@ -28,10 +28,10 @@ export default function BudgetAlertTable({ rows }: BudgetAlertTableProps) {
             <div className="mb-4 flex items-center justify-between">
                 <div>
                     <h2 className="text-lg font-semibold text-brand-dark">予算消費 70% 超の案件</h2>
-                    <p className="mt-0.5 text-xs text-brand-muted">早期対応が必要な案件を抽出</p>
+                    <p className="mt-0.5 text-xs text-brand-muted">早期対応が必要な案件を抽出（完了した案件は除く）</p>
                 </div>
                 <Link
-                    href="/projects?tab=budget&consumption=warn"
+                    href="/projects?tab=budget&consumption=alert&state=active"
                     className="text-sm font-medium text-brand-blue hover:underline"
                 >
                     全件を見る →

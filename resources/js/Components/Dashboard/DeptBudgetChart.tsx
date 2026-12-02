@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 
 import BudgetTooltipContent from './BudgetTooltipContent';
+import ChartEmptyState from './ChartEmptyState';
 import { BUDGET_COLORS, formatManYen } from './budgetChartStyle';
 
 interface DepartmentBudgetItem {
@@ -21,6 +22,8 @@ interface DepartmentBudgetItem {
 
 interface DeptBudgetChartProps {
     data: DepartmentBudgetItem[];
+    /** 集計対象の承認済み案件がないとき true（グラフの代わりにメッセージを表示する） */
+    empty?: boolean;
 }
 
 const BAR_GAP = 4;
@@ -58,13 +61,26 @@ function ActualBarWithCap({ x = 0, y = 0, width = 0, height = 0, fill, payload }
     );
 }
 
-export default function DeptBudgetChart({ data }: DeptBudgetChartProps) {
+export default function DeptBudgetChart({ data, empty = false }: DeptBudgetChartProps) {
+    const header = (
+        <div className="mb-3">
+            <h2 className="text-lg font-semibold text-brand-dark">部門別 予算と実績</h2>
+            <p className="mt-0.5 text-xs text-brand-muted">承認済み案件の合計（万円）</p>
+        </div>
+    );
+
+    if (empty) {
+        return (
+            <div className="rounded-lg border border-brand-border bg-white p-5 shadow-sm">
+                {header}
+                <ChartEmptyState />
+            </div>
+        );
+    }
+
     return (
         <div className="rounded-lg border border-brand-border bg-white p-5 shadow-sm">
-            <div className="mb-3">
-                <h2 className="text-lg font-semibold text-brand-dark">部門別 予算と実績</h2>
-                <p className="mt-0.5 text-xs text-brand-muted">承認済み案件の合計（万円）</p>
-            </div>
+            {header}
             <div className="mb-2 flex flex-wrap gap-3 text-xs text-brand-muted">
                 <span className="flex items-center gap-1">
                     <span className="h-2.5 w-2.5 rounded-sm" style={{ background: BUDGET_COLORS.budget }} />
