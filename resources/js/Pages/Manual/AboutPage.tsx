@@ -1042,9 +1042,14 @@ export default function AboutPage({ portfolioUrl, presentationUrl, onOpenManual 
                                 id="process-title"
                                 title="100 時間の PoC を、設計先行で進めた"
                                 lead={
-                                    <p>
-                                        5 週間・100 時間の枠で開発しました。実装を急ぐより、前提・制約・正本資料を先に整えることに時間を使っています。
-                                    </p>
+                                    <>
+                                        <p>
+                                            5 週間・100 時間の枠で開発しました。実装を急ぐより、前提・制約・正本資料を先に整えることに時間を使っています。
+                                        </p>
+                                        <p className="mt-2 text-sm leading-7">
+                                            ※ 100 時間は、最初の公開までの開発時間です。公開後も、ダッシュボードの実データ集計や分析ページなど、機能の追加と改善を続けています。
+                                        </p>
+                                    </>
                                 }
                             />
 
