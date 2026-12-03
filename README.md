@@ -53,7 +53,7 @@ ProjNexus は、案件データを中心に、申請から承認・タスク・�
 
 ## デモストレーション
 
-[Live Demo](https://projnexus-main-butvrx.laravel.cloud/login) ｜ [GitHub](https://github.com/toutetu/ProjNexus_continue)
+[Live Demo](https://projnexus-main-butvrx.laravel.cloud/login) ｜ [GitHub](https://github.com/toutetu/ProjNexus)
 
 
 ---
