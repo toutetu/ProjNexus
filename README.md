@@ -288,6 +288,7 @@ Feature テストでは、次の業務ルールを中心に検証しています
 ### 継続改善
 
 - 会計システムとの実績連携
+- 費目別の詳細予算（承認後に確定予算の内訳を登録・修正。方針案は [`materials/Design/budget-actuals/08-detailed-budget.md`](materials/Design/budget-actuals/08-detailed-budget.md)）
 - メール通知とキュー運用の強化
 - ユーザー・部門マスタ管理
 - PC・タブレット・スマートフォンの導線最適化
